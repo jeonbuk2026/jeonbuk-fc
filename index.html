@@ -6272,6 +6272,18 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .v162-fr { font-style:normal; font-weight:700; color:#111; background:#F5D48B; border-radius:6px; padding:0 5px; margin-left:4px; font-size:10.5px; }
 .v162-ask { margin-top:6px; font-size:10.5px; color:#C9D4E4; line-height:1.4; }
 .v162-ask b { color:#8FE7E0; }
+/* ===== styles_v163.css ===== */
+.v150-newgem{display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:7px 10px;border-radius:10px;
+  background:linear-gradient(180deg,#15321F,#10251A);border:1px solid #2E5B3C;color:#DCEFE0;
+  font-size:12px;line-height:1.35;min-height:34px}
+.v150-newgem i{flex:0 0 auto;font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.06em;
+  color:#0F2417;background:#F0CE74;border-radius:6px;padding:2px 6px}
+.v150-newgem .tx{flex:1 1 auto;min-width:0;overflow:hidden;line-height:1.3;max-height:2.6em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.v150-newgem .tx b{color:#F4D77F;font-weight:700}
+.v150-newgem .tx span{color:#A9C4B1}
+.v150-newgem button{flex:0 0 auto;border:1px solid #3C6C4A;background:#1B3A28;color:#EAF6EE;
+  border-radius:8px;padding:0 10px;font-size:12px;min-height:30px;line-height:28px}
 
 </style>
 <style data-dakgong-fonts>
@@ -20494,6 +20506,13 @@ s.window.targets.push(row);
 byId[row.id] = 1; byName[row.name] = row;
 }
 }
+try {
+const V162 = window.DG_V162;
+if (V162 && typeof V162.balanceRosters === 'function') {
+s.__v162PoolAt = Date.now();
+V162.balanceRosters(s, { total: 350 });
+}
+} catch (e) { }
 if (s.v6) s.v6.pool = s.window.targets.length;
 return s.window.targets.length;
 }
@@ -22874,6 +22893,7 @@ b.extras = b.extras.filter(g => g && g.id && (g.year == null || Number(g.year) =
 b.reserved = b.reserved.filter(r => r && r.id && r.gem && Number(r.year) === Number(y0));
 if (b.ace === undefined) b.ace = null;
 if (b.aceYear === undefined) b.aceYear = 0;
+if (b.lastAce === undefined) b.lastAce = null;
 if (!Array.isArray(b.friendly)) b.friendly = [];
 if (b.lastFriendly === undefined) b.lastFriendly = null;
 if (b.friendlyRound === undefined) b.friendlyRound = 0;
@@ -23217,11 +23237,12 @@ function makeGems(nation, opts) {
 const s = S();
 const b = state();
 const o = opts || {};
-const rnd = seeded(hashStr(nation + ':' + (s ? s.year : 0) + ':' + (o.kind || 'overseas') + ':' + (o.legend || '')));
+const nonce = String(o.nonce == null ? '' : o.nonce);
+const rnd = seeded(hashStr(nation + ':' + (s ? s.year : 0) + ':' + (o.kind || 'overseas') + ':' + (o.legend || '') + ':' + nonce));
 const taken = gemTaken();
 const out = [];
 const n = o.count || 2;
-const posSeed = hashStr(nation + ':' + (s ? s.year : 0) + ':' + (o.kind || 'overseas')) % GEM_POS.length;
+const posSeed = hashStr(nation + ':' + (s ? s.year : 0) + ':' + (o.kind || 'overseas') + ':' + nonce) % GEM_POS.length;
 for (let i = 0; i < n; i++) {
 const ovr = 62 + Math.floor(rnd() * 8);
 const pot = Math.min(90, ovr + 12 + Math.floor(rnd() * 9));
@@ -23232,7 +23253,8 @@ const name = gemPickName(nation, rnd, taken);
 taken[name] = 1;
 if (b) { if (!b.gemNames || typeof b.gemNames !== 'object') b.gemNames = {}; b.gemNames[name] = s ? s.year : 0; }
 out.push({
-id: 'gem_' + nation + '_' + (s ? s.year : 0) + '_' + i + '_' + (hashStr(name + pos) % 997),
+id: 'gem_' + nation + '_' + (s ? s.year : 0) + '_' + i + '_' + (hashStr(name + pos + nonce) % 997),
+nonce: nonce || undefined,
 name: name,
 nation: nation, pos: pos, age: age, ovr: ovr, pot: pot,
 fee: fee, wage: 120 + Math.round(rnd() * 140),
@@ -23375,7 +23397,7 @@ return { ok: false, closed: true, msg: '이적시장 마감 — 지금은 트라
 }
 const gem = gems().find(g => g.id === gemId);
 if (!gem) return { ok: false, msg: '추천 원석을 찾을 수 없습니다' };
-if ((s.players || []).filter(p => !p.retired).length >= 30) return { ok: false, msg: '스쿼드 정원 30명이 가득 찼습니다' };
+if (!(opts && opts.force) && (s.players || []).filter(p => !p.retired).length >= 30) return { ok: false, msg: '스쿼드 정원 30명이 가득 찼습니다' };
 if (b.gemSigned[gem.id] || (s.players || []).some(p => p && p.gemId === gem.id)) {
 return { ok: false, msg: '이미 데려온 원석입니다' };
 }
@@ -23712,6 +23734,99 @@ p.name + '에게 해외 빅클럽 ' + b.ace.from + '이(가) ' + fee + '억 제�
 save();
 return b.ace;
 }
+function aceNation(p) {
+if (p && p.nation && p.nation !== 'KOR') return p.nation;
+const f = foreign();
+return (f[0] && f[0].nation) || 'BRA';
+}
+function aceGemPool(p) {
+const s = S();
+const b = state();
+if (!s || !b) return [];
+const head = String((p && p.name) || '').trim().split(' ')[0];
+const seen = {};
+const out = [];
+const push = (g) => {
+if (!g || !g.id || !g.name || seen[g.id]) return;
+if (b.gemSigned && b.gemSigned[g.id]) return;
+if ((s.players || []).some(x => x && (x.gemId === g.id || x.name === g.name))) return;
+if (String(g.name).trim().split(' ')[0] === head) return;   /* 같은 이름 첫머리 — 같은 선수로 오해 방지 */
+seen[g.id] = 1;
+out.push(g);
+};
+try { (gems() || []).forEach(push); } catch (e) { }
+try { extraGems(b).forEach(push); } catch (e) { }
+const nat = aceNation(p);
+for (let n = 1; n <= 6 && out.length < 3; n++) {
+try { makeGems(nat, { kind: 'overseas', count: 3, nonce: (s.year + '_ace_' + n) }).forEach(push); } catch (e) { }
+}
+const pos = p && p.pos;
+out.sort((x, y) => ((x.pos === pos ? 0 : 1) - (y.pos === pos ? 0 : 1)));
+return out;
+}
+function aceGemSynth(p) {
+const s = S();
+const b = state();
+const head = String((p && p.name) || '').trim().split(' ')[0];
+const taken = gemTaken();
+const nat = aceNation(p);
+let name = '';
+for (let i = 0; i < 40 && !name; i++) {
+let c = '';
+try { c = gemPickName(nat, Math.random, taken); } catch (e) { c = ''; }
+if (!c || taken[c] || String(c).trim().split(' ')[0] === head) continue;
+taken[c] = 1; name = c;
+}
+for (let k = 0; k < 60 && !name; k++) {
+const c = '레오 실바 ' + (k + 2) + '세';
+if (!taken[c]) { taken[c] = 1; name = c; }
+}
+const ovr = 62 + Math.floor(Math.random() * 8);
+const pot = Math.min(90, ovr + 12 + Math.floor(Math.random() * 9));
+let id = '';
+for (let k = 0; k < 40 && !id; k++) {
+const c = 'gem_ace_' + (s ? s.year : 0) + '_' + ROUND() + '_' + Math.floor(Math.random() * 99991);
+if (!(b.gemSigned && b.gemSigned[c]) && !(s.players || []).some(x => x && x.gemId === c)) id = c;
+}
+if (!id) return null;
+return {
+id: id, name: name, nation: nat, pos: (p && p.pos) || 'MF', age: 18 + Math.floor(Math.random() * 4),
+ovr: ovr, pot: pot, fee: 0.4, wage: 120 + Math.round(Math.random() * 140),
+club: (REGION_OF[nat] || nat) + ' 유망주', tag: '[해외 추천]', kind: 'overseas', legend: null,
+note: '매각 대금으로 즉시 영입한 ' + (REGION_OF[nat] || nat) + ' 원석'
+};
+}
+function joinGem(gem) {
+const s = S();
+const b = state();
+if (!s || !b || !gem) return null;
+const np = makeGemPlayer(gem, 0, {});
+s.players = (s.players || []).concat([np]);
+if (!b.gemSigned || typeof b.gemSigned !== 'object') b.gemSigned = {};
+b.gemSigned[gem.id] = s.year;
+if (!b.gemSignedNames || typeof b.gemSignedNames !== 'object') b.gemSignedNames = {};
+b.gemSignedNames[gem.name] = s.year;
+if (!b.gemNames || typeof b.gemNames !== 'object') b.gemNames = {};
+b.gemNames[gem.name] = s.year;
+if (Array.isArray(b.reserved)) b.reserved = b.reserved.filter(r => r && !(r.gem && r.gem.id === gem.id));
+if (Array.isArray(b.extras)) b.extras = b.extras.filter(g => g && g.id !== gem.id);
+try {
+if (!s.window || typeof s.window !== 'object') s.window = {};
+if (!Array.isArray(s.window.signed)) s.window.signed = [];
+s.window.signed.push({
+name: np.name, fee: 0, wage: np.wage, pos: np.pos, ovr: np.ovr, num: np.num,
+year: s.year, round: ROUND(), gem: gem.tag, nation: gem.nation
+});
+} catch (e) { }
+try { if (G.autoXI) G.autoXI(); } catch (e) { }
+return np;
+}
+function clearLastAce() {
+const b = state();
+if (b) b.lastAce = null;
+save();
+return true;
+}
 function resolveAce(kind) {
 const s = S();
 const b = state();
@@ -23746,61 +23861,33 @@ s.window.sales.push({ name: p.name, fee: o.fee, to: o.from, pos: p.pos, ovr: p.o
 } catch (e) { }
 o.done = true; o.result = 'sell';
 let gemRes = null;
-const aceSign = (list) => {
-const arr = list || [];
-if (!arr.length) return null;
-const head = String(p.name || '').trim().split(' ')[0];
-const alt = arr.filter(g => String(g.name || '').trim().split(' ')[0] !== head);
-const pick = alt.find(g => g.pos === p.pos) || alt[0] || arr.find(g => g.pos === p.pos) || arr[0];
-if (!pick) return null;
+const cands = aceGemPool(p);
+for (let i = 0; i < cands.length && !gemRes; i++) {
 try {
-const r = signGem(pick.id, { free: true, silent: true, force: true });
-return r && r.ok ? r : null;
-} catch (e) { return null; }
-};
-try { gemRes = aceSign(gems()); } catch (e) { gemRes = null; }
-for (let aceTry = 0; aceTry < 6 && !gemRes; aceTry++) {
-try {
-const keep = (b.gems || []).filter(g => g && !(b.gemSigned && b.gemSigned[g.id]));
-const fresh = gems(true) || [];
-if (keep.length) {
-const seen = {};
-keep.forEach(g => { seen[g.id] = 1; });
-b.gems = keep.concat(fresh.filter(g => !seen[g.id]));
-}
-gemRes = aceSign(fresh);
+const r = signGem(cands[i].id, { free: true, silent: true, force: true });
+if (r && r.ok) gemRes = r;
 } catch (e) { gemRes = null; }
 }
 if (!gemRes) {
-try {
-const fresh = gems(true) || [];
-const head = String(p.name || '').trim().split(' ')[0];
-const alt = fresh.filter(g => String(g.name || '').trim().split(' ')[0] !== head);
-const pick = alt.find(g => g.pos === p.pos) || alt[0] || fresh.find(g => g.pos === p.pos) || fresh[0];
-if (pick) {
-const np = makeGemPlayer(pick, 0, {});
-s.players.push(np);
-if (b.gemSigned) b.gemSigned[pick.id] = s.year;
-if (!b.gemSignedNames || typeof b.gemSignedNames !== 'object') b.gemSignedNames = {};
-b.gemSignedNames[pick.name] = s.year;
-if (!b.gemNames || typeof b.gemNames !== 'object') b.gemNames = {};
-b.gemNames[pick.name] = s.year;
-try {
-s.window.signed.push({
-name: np.name, fee: 0, wage: np.wage, pos: np.pos, ovr: np.ovr, num: np.num,
-year: s.year, round: ROUND(), gem: pick.tag, nation: pick.nation
-});
-} catch (e) { }
-try { if (G.autoXI) G.autoXI(); } catch (e) { }
-gemRes = { ok: true, player: np, fee: 0, gem: pick };
+let gem = cands[0] || null;
+if (!gem) { try { gem = aceGemSynth(p); } catch (e) { gem = null; } }
+try { const np = gem ? joinGem(gem) : null; if (np) gemRes = { ok: true, player: np, fee: 0, gem: gem }; } catch (e) { }
 }
-} catch (e) { gemRes = null; }
+const gp = (gemRes && gemRes.player) || null;
+const gName = gp ? gp.name : '새 원석';
+const gLine = gp ? gName + '(' + (gp.pos || '') + ' · OVR ' + (gp.ovr || 0) + ' · ' + (gp.num || '-') + '번)' : gName;
+if (gp) {
+b.lastAce = {
+name: p.name, club: o.from, fee: o.fee, year: s.year, round: ROUND(), at: Date.now(),
+gem: { id: gp.id, name: gp.name, pos: gp.pos, ovr: gp.ovr, num: gp.num, nation: gp.nation }
+};
 }
-publish('ace_sell', '속보', p.name + ' ' + o.fee + '억 매각 — ' + (gemRes && gemRes.player ? gemRes.player.name : '새 원석') + ' 즉시 영입',
-p.name + '을(를) ' + o.from + '에 ' + o.fee + '억에 넘겼습니다. 그 대금으로 ' + (gemRes && gemRes.player ? gemRes.player.name : '새 원석') + '을(를) 즉시 영입했습니다.',
+publish('ace_sell', '속보', p.name + ' ' + o.fee + '억 매각 — ' + gName + ' 즉시 영입',
+p.name + '을(를) ' + o.from + '에 ' + o.fee + '억에 넘겼습니다. 그 대금으로 ' + gName + '이(가) 즉시 합류했습니다 — '
++ (gp ? (gp.pos || '') + ' · OVR ' + gp.ovr + ' · 등번호 ' + gp.num + '. 선수단에서 바로 확인할 수 있습니다.' : '선수단에서 확인해 주세요.'),
 ['팔고 바로 채웠네', '이건 구단 운영이지']);
 save();
-return { ok: true, kind: 'sell', player: p, fee: o.fee, offer: o, gem: gemRes && gemRes.player ? gemRes.player : null, gemFee: gemRes ? gemRes.fee : 0 };
+return { ok: true, kind: 'sell', player: p, fee: o.fee, offer: o, gem: gp, gemFee: gemRes ? gemRes.fee : 0, gemLine: gp ? gLine : null };
 }
 
 function roundCheck(opts) {
@@ -23840,6 +23927,7 @@ route: b.route ? { pending: !!b.route.pending, kind: b.route.kind || null, name:
 gems: gems().map(g => ({ id: g.id, name: g.name, nation: g.nation, pos: g.pos, ovr: g.ovr, pot: g.pot, fee: g.fee, tag: g.tag, legend: g.legend })),
 trials: activeTrials().map(t => ({ id: t.id, name: t.name, playerId: t.playerId, from: t.from, until: t.until, due: !!t.due })),
 ace: b.ace && !b.ace.done ? Object.assign({}, b.ace) : null,
+lastAce: b.lastAce || null,
 aceCandidates: aceCandidates().map(p => ({ id: p.id, name: p.name, ovr: p.ovr, status: statusOf(p) })),
 friendly: (b.friendly || []).slice(-4),
 lastFriendly: b.lastFriendly || null,
@@ -23962,7 +24050,7 @@ gemPickName, registerGem, dropGem, reserveGem, reservedGems, windowOpenNow,
 startTrial, activeTrials, checkTrials, trialReport, resolveTrial,
 friendlyWindow, friendlyOptions, hostFriendly,
 pairs, pairLine, injectBromance, bromanceHold,
-aceEligible, aceCandidates, aceOffer, resolveAce,
+aceEligible, aceCandidates, aceOffer, resolveAce, lastAce: () => ((state() || {}).lastAce || null), clearLastAce, joinGem,
 roundCheck, stats, installMatch, installForeign, installLegendRoute, installHire
 };
 })();
@@ -27985,7 +28073,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.2', state, boot, install,
+VERSION, DISPLAY: '1.6.3', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -41574,6 +41662,7 @@ v.ver = VERSION;
 if (!Array.isArray(v.heirs)) v.heirs = [];
 if (!v.rosters || typeof v.rosters !== 'object') v.rosters = {};
 if (!Array.isArray(v.drop)) v.drop = [];      /* 로스터 정리로 뺀 이름 — 정적 풀 재주입 차단 */
+if (typeof v.genN !== 'number') v.genN = 0;   /* v1.6.3 — 생성 행 id 일련번호(재사용 0) */
 return v;
 }
 function k1Clubs() {
@@ -41690,6 +41779,14 @@ if (i < 0) out.unshift(pair[1]);
 });
 return out.slice(0, Math.max(0, 14 - rows.length));
 }
+function uniqId(s, id) {
+const has = function (x) {
+return ((s && s.window && s.window.targets) || []).some(function (t) { return t && t.id === x; });
+};
+if (!has(id)) return id;
+for (let k = 2; k < 500; k++) { const c = id + '_r' + k; if (!has(c)) return c; }
+return id + '_' + Math.floor(Math.random() * 1000000);
+}
 function genRosterRow(c, pos, s, used) {
 const v105 = V105();
 const nat = pickNat(c, s, used);
@@ -41709,6 +41806,10 @@ wage: 400, fee: 2, region: nat === 'KOR' ? '국내' : '해외'
 };
 }
 row.club = c.name;
+try {
+const stx = state(); stx.genN = (stx.genN || 0) + 1;
+row.id = uniqId(s, 'v162r_' + (c.id || 'x') + '_' + ((s && s.year) || 0) + '_' + stx.genN);
+} catch (e) { }
 row.region = nat === 'KOR' ? '국내' : '해외';
 row.tag = nat === 'KOR' ? '국내' : '해외';
 row.source = 'v1.6.2 로스터 보충';
@@ -41743,6 +41844,7 @@ const st = state();
 normalizePool(s.window.targets);
 const mine0 = mySet(s);
 s.window.targets = s.window.targets.filter(function (t) { return !(t && t.name && mine0[t.name]); });
+const clubs = k1Clubs();
 try {
 const th = s.transferHistory;
 if (th) {
@@ -41758,7 +41860,6 @@ if (Array.isArray(th.old)) { const i = th.old.indexOf(n); if (i >= 0) th.old.spl
 } catch (e) { }
 const base = 350;
 const used = { set: (NAMES() && NAMES().used()) || Object.create(null), gen: 0 };
-const clubs = k1Clubs();
 const keys = Object.create(null);
 clubs.forEach(function (c) { (c.key || []).forEach(function (n) { keys[n] = 1; }); });
 const dropIds = Object.create(null);
@@ -41929,6 +42030,11 @@ if (th.out) delete th.out[t.name];
 });
 }
 } catch (e) { }
+try {
+const fix = repairClubs(s, clubs, keys, used, base);
+trimmed += fix.trimmed; added.push.apply(added, fix.added);
+clubs.forEach(function (c) { st.rosters[c.id] = clubRows(c.name, s).length; });
+} catch (e) { }
 if (s.v6) { s.v6.pool = s.window.targets.length; s.v6.poolBase = base; }
 st.at = num(s.year) || 2026;
 if (added.length) st.heirs = st.heirs;      /* no-op (형식 유지) */
@@ -41936,6 +42042,94 @@ save();
 return { ok: true, total: s.window.targets.length, base: base, added: added.length, trimmed: trimmed, rosters: st.rosters };
 }
 function normalizeClubOf(t) { return t && t.club ? norm(t.club) : ''; }
+const CLUB_GROUP_MIN = { GK: 1, DF: 4, MF: 3, FW: 2 };
+const CLUB_GROUP_TGT = { GK: 2, DF: 5, MF: 4, FW: 3 };
+function repairClubs(s, clubs, keys, used, base) {
+const out = { trimmed: 0, added: [] };
+if (!s || !Array.isArray(s.window.targets) || !clubs) return out;
+const clubNorm = Object.create(null);
+clubs.forEach(function (c) { if (c) { clubNorm[norm(c.name)] = 1; if (c.short) clubNorm[norm(c.short)] = 1; } });
+const isK1 = function (t) { return !!(t && t.club && clubNorm[norm(t.club)]); };
+const grp = function (t) { return groupOf(detailFree(t && t.pos)); };
+const keepRow = function (t) {
+if (!t) return true;
+if (keys && keys[t.name]) return true;
+if (t.keyHint || t.heirTag) return true;
+if (t.tradeIn || t.signed || t.discovered || num(t.heat) > 0) return true;
+return false;
+};
+const genRow = function (t) { return !!(t && (/로스터 보충|v162seed|v162_|^q163_/.test(String(t.source || '') + '|' + String(t.id || '')))); };
+clubs.forEach(function (c) {
+let rows = clubRows(c.name, s).slice();
+let g1 = 0;
+while (rows.length > 14 && g1++ < 40) {
+const cnt = {};
+rows.forEach(function (t) { const g = grp(t); cnt[g] = (cnt[g] || 0) + 1; });
+let pick = null, pickSc = 1e9;
+rows.forEach(function (t) {
+if (!t || keepRow(t)) return;
+const g = grp(t);
+if (g === 'GK' && (cnt.GK || 0) <= CLUB_GROUP_MIN.GK) return;
+const sc = (genRow(t) ? -100 : 0) + ((cnt[g] || 0) - (CLUB_GROUP_TGT[g] || 3)) * 10 + scoreOf(t) / 1000;
+if (sc < pickSc) { pickSc = sc; pick = t; }
+});
+if (!pick) break;
+out.trimmed++;
+dropName(s, pick.name);
+s.window.targets = s.window.targets.filter(function (x) { return x !== pick; });
+rows = rows.filter(function (x) { return x !== pick; });
+}
+let g2 = 0;
+while (rows.length < 14 && g2++ < 20) {
+const slots = fillPositions(rows);
+const row = genRosterRow(c, slots[0] || 'CM', s, used);
+if (!row) break;
+s.window.targets.push(row); out.added.push(row); rows.push(row);
+}
+let g3 = 0;
+while (g3++ < 14) {
+const cnt = {};
+rows.forEach(function (t) { const g = grp(t); cnt[g] = (cnt[g] || 0) + 1; });
+const need = ['GK', 'DF', 'MF', 'FW'].filter(function (g) { return (cnt[g] || 0) < (CLUB_GROUP_MIN[g] || 1); })[0];
+if (!need) break;
+let give = null, giveGap = 0;
+let genGive = null, genGap = 0;
+rows.forEach(function (t) {
+if (!t || keepRow(t)) return;
+const g = grp(t);
+if (g === 'GK' && (cnt.GK || 0) <= CLUB_GROUP_MIN.GK) return;
+const gap = (cnt[g] || 0) - (CLUB_GROUP_TGT[g] || 3);
+if (genRow(t) && gap >= 0 && gap >= genGap) { genGap = gap; genGive = t; }
+if (gap > giveGap) { giveGap = gap; give = t; }
+});
+if (genGive) { give = genGive; giveGap = genGap; }
+if (!give) break;
+const pos = need === 'GK' ? 'GK' : need === 'DF' ? 'CB' : need === 'MF' ? 'CM' : 'ST';
+out.trimmed++;
+dropName(s, give.name);
+s.window.targets = s.window.targets.filter(function (x) { return x !== give; });
+rows = rows.filter(function (x) { return x !== give; });
+const row = genRosterRow(c, pos, s, used);
+if (!row) break;
+s.window.targets.push(row); out.added.push(row); rows.push(row);
+}
+});
+const lim = num(base) || 350;
+let g4 = 0;
+while (s.window.targets.length > lim && g4++ < 60) {
+let idx = -1, sc = 1e9;
+for (let i = 0; i < s.window.targets.length; i++) {
+const t = s.window.targets[i];
+if (!t || keys[t.name] || isK1(t)) continue;
+if (t.tradeIn || t.signed || t.discovered || num(t.heat) > 0) continue;
+if (scoreOf(t) < sc) { sc = scoreOf(t); idx = i; }
+}
+if (idx < 0) break;
+dropName(s, s.window.targets[idx].name);
+s.window.targets.splice(idx, 1); out.trimmed++;
+}
+return out;
+}
 function dropName(s, name) {
 const st = state();
 if (!st || !name) return;
@@ -41963,6 +42157,10 @@ row = { id: 'v162x_' + used.gen, name: nm, pos: pos, nation: nat, age: 24, ovr: 
 }
 row.club = norm(row.club);
 if (clubByName(row.club)) row.club = 'FA';   /* K1 로스터를 늘리지 않는다 */
+try {
+const stx = state(); stx.genN = (stx.genN || 0) + 1;
+row.id = uniqId(s, 'v162x_' + ((s && s.year) || 0) + '_' + stx.genN);
+} catch (e) { }
 used.gen++;
 used.set[row.name] = 1;
 return row;
@@ -42112,10 +42310,15 @@ const rows = {};
 pool.forEach(function (t) { if (t && t.name) rows[t.name] = (rows[t.name] || 0) + 1; });
 const dup = Object.keys(rows).filter(function (n) { return rows[n] > 1; });
 const rosters = {};
+const groups = {};
 const bad = [];
 k1Clubs().forEach(function (c) {
-const n = clubRows(c.name, s).length;
+const rows14 = clubRows(c.name, s);
+const n = rows14.length;
 rosters[c.id] = n;
+const g = { GK: 0, DF: 0, MF: 0, FW: 0 };
+rows14.forEach(function (t) { const k = groupOf(detailFree(t && t.pos)); if (g[k] != null) g[k]++; });
+groups[c.id] = g;
 if (n !== 14) bad.push({ club: c.short, n: n });
 const keys = (c.key || []).filter(function (k) { return clubRows(c.name, s).some(function (t) { return t.name === k; }); });
 if (keys.length < 3) bad.push({ club: c.short, keys: keys.length });
@@ -42124,7 +42327,7 @@ const nm = NAMES();
 const issued = nm ? nm.registry() : null;
 return {
 ok: dup.length === 0 && bad.length === 0,
-total: pool.length, dup: dup.slice(0, 10), rosters: rosters, bad: bad.slice(0, 10),
+total: pool.length, dup: dup.slice(0, 10), rosters: rosters, groups: groups, bad: bad.slice(0, 10),
 issued: issued ? issued.n : 0,
 unmapped: Object.keys(unmappedLabels(pool)),
 heirs: state() ? state().heirs.length : 0
@@ -42209,7 +42412,10 @@ if (v6 && typeof v6.ensurePool === 'function' && !v6.ensurePool.__v162) {
 const rawPool = v6.ensurePool;
 const w = function () {
 const n = rawPool.apply(this, arguments);
-try { const s = S(); if (s) balanceRosters(s, { total: 350 }); } catch (e) { }
+try {
+const s = S();
+if (s && !(s.__v162PoolAt && (Date.now() - s.__v162PoolAt) < 500)) balanceRosters(s, { total: 350 });
+} catch (e) { }
 return n;
 };
 w.__v162 = true;
@@ -54906,6 +55112,20 @@ html += `<div class="v8-sp rival" data-v8b="ace">
       </div>`;
 }
 
+if (st.lastAce && st.lastAce.gem && (!s0 || !st.lastAce.year || st.lastAce.year === s0.year)) {
+const la = st.lastAce;
+const g = la.gem;
+html += `<div class="v8-sp rival" data-v8b="ace-done" data-v163="ace-done">
+        <div class="top"><em>매각 완료 · 새 원석</em><i>${esc(la.club || '')}</i></div>
+        <b>${esc(la.name)} ${la.fee}억 매각 — ${esc(g.name)} 즉시 영입</b>
+        <span>${esc(g.pos || '')} · OVR ${g.ovr || 0} · ${g.num || '-'}번 · ${esc(g.nation || '')} — 선수단 사물함에 합류했습니다</span>
+        <div class="fb">
+          <button type="button" data-act="v163-see-gem" data-id="${esc(g.id)}">선수단에서 보기</button>
+          <button type="button" class="x" data-act="v163-ace-close">닫기</button>
+        </div>
+      </div>`;
+}
+
 if (st.route && st.route.pending) {
 const opts = st.route.options || [];
 html += `<div class="v8-sp honor" data-v8b="route">
@@ -55053,7 +55273,7 @@ document.addEventListener('click', function (e) {
 const el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
 if (!el) return;
 const act = el.dataset.act;
-if (!act || act.indexOf('v8b-') !== 0) return;
+if (!act || (act.indexOf('v8b-') !== 0 && act.indexOf('v163-') !== 0)) return;
 e.preventDefault();
 e.stopPropagation();
 const id = el.dataset.id;
@@ -55106,7 +55326,41 @@ const r = V8B.resolveAce('sell');
 if (!r.ok) { toast(r.msg || '처리할 수 없습니다', true); break; }
 try { AU.sfx('news'); } catch (err) { }
 try { if (V8AD.trialDecision) V8AD.trialDecision({ reject: true }); } catch (err) { }
-toast(r.player.name + ' ' + r.fee + '억 매각' + (r.gem ? ' · ' + r.gem.name + ' 즉시 영입' : ''));
+toast(r.player.name + ' ' + r.fee + '억 매각' + (r.gem ? ' · ' + r.gem.name + '(' + (r.gem.pos || '') + ' OVR ' + r.gem.ovr + ') 즉시 영입' : ''));
+render();
+break;
+}
+case 'v163-see-gem': {
+let wall = 'ROT';
+try {
+const s0 = v8bS();
+const pl = s0 && (s0.players || []).find(x => x && x.id === id);
+const xi = ((s0 && s0.xi) || []).map(x => (x && x.id) ? x.id : x);
+if (pl && pl.youth) wall = 'YOUTH';
+else if (pl && xi.indexOf(pl.id) >= 0) wall = 'XI';
+} catch (err) { }
+try {
+const v9 = UI.v9 || (UI.v9 = {});
+v9.sqLimit = 99; v9.sqSeg = 'ALL'; v9.sqPos = 'ALL';
+} catch (err) { }
+try { if (window.DG_UI && DG_UI.UI) { const v9 = DG_UI.UI.v9 || (DG_UI.UI.v9 = {}); v9.sqLimit = 99; v9.sqSeg = 'ALL'; v9.sqPos = 'ALL'; } } catch (err) { }
+try { if (window.DG_V131) { DG_V131.wall(wall); DG_V131.more(false); DG_V131.openDoor(id); } } catch (err) { }
+try { if (window.DG_UI && DG_UI.go) DG_UI.go('squad'); else UI.go('squad'); } catch (err) { }
+setTimeout(function () {
+try {
+const el = document.querySelector('.v131-door[data-id="' + String(id) + '"]')
+|| document.querySelector('.v9-squad-row[data-id="' + String(id) + '"]');
+if (el) {
+if (el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+if (!el.classList.contains('open')) el.click();
+}
+} catch (err) { }
+try { if (V8B.clearLastAce) V8B.clearLastAce(); } catch (err) { }
+}, 60);
+break;
+}
+case 'v163-ace-close': {
+try { if (V8B.clearLastAce) V8B.clearLastAce(); } catch (err) { }
 render();
 break;
 }
@@ -63900,9 +64154,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.2';
+return '1.6.3';
 }
-const V150_UI = '1.6.2';
+const V150_UI = '1.6.3';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -64067,6 +64321,26 @@ if (walls && walls.parentNode !== row) row.appendChild(walls);
 if (view && view.parentNode !== row) row.appendChild(view);
 if (pitchBtn && pitchBtn.parentNode !== row) row.appendChild(pitchBtn);
 }
+(function () {
+let la = null;
+try { const b = window.DG_V8B; la = b && b.lastAce ? b.lastAce() : null; } catch (e) { la = null; }
+let el = v150Q('[data-v150="newgem"]', box);
+if (!la || !la.gem) { if (el) v150Rm(el); return; }
+const g = la.gem;
+if (!el) {
+el = document.createElement('div');
+el.className = 'v150-newgem';
+el.setAttribute('data-v150', 'newgem');
+el.setAttribute('role', 'note');
+const anchor = row || locker;
+if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+else if (box.firstChild) box.insertBefore(el, box.firstChild);
+else box.appendChild(el);
+}
+el.innerHTML = '<i>새 원석</i><span class="tx"><b>' + esc(g.name) + '</b> 합류 '
++ '<span>' + esc(g.pos || '') + ' · OVR ' + (g.ovr || 0) + ' · ' + (g.num || '-') + '번</span></span>'
++ '<button type="button" data-act="v163-see-gem" data-id="' + esc(g.id) + '">보기</button>';
+})();
 if (pitchBtn) { pitchBtn.setAttribute('aria-label', '베스트 XI 보기'); pitchBtn.textContent = '베스트 XI'; }
 if (walls) {
 v150QA('button', walls).forEach(function (b) {
