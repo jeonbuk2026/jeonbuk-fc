@@ -21434,7 +21434,18 @@ if (s) {
 if (!s.v6) s.v6 = defaults();
 s.v6.offers = []; s.v6.lastHijack = null; s.v6.statementRound = null; s.v6.statementYear = null;
 s.v6.themed = {}; s.v6.foreignCare = {};
+s.__v162PoolAt = 0;
 init(s);
+try {
+const V162 = window.DG_V162;
+if (V162 && typeof V162.balanceRosters === 'function') {
+const a = typeof V162.audit === 'function' ? V162.audit(s) : null;
+if (a && !a.ok) {
+s.__v162PoolAt = 0;
+V162.balanceRosters(s, { total: 350 });
+}
+}
+} catch (e) { }
 try { GM.save(); } catch (e) { }
 }
 }
@@ -28249,7 +28260,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.5', state, boot, install,
+VERSION, DISPLAY: '1.6.6', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -39558,7 +39569,9 @@ if (!x || x.retired) return;
 if (num(x.age) > 23) return;
 if (num(x.ovr) >= num(x.pot)) return;
 if (Math.random() < p) {
+const ovr0 = num(x.ovr);
 x.ovr = Math.min(num(x.pot), num(x.ovr) + 1);
+try { if (window.DG_V165 && DG_V165.statGrow) DG_V165.statGrow(x, num(x.ovr) - ovr0); } catch (e) { }
 if (!Array.isArray(v.growthLog)) v.growthLog = [];
 v.growthLog.push({ year: s.year, name: x.name, ovr: x.ovr });
 }
@@ -43432,7 +43445,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.5';
+const VERSION = '1.6.6';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -43612,6 +43625,7 @@ p.stats = profile(grp, ovr);
 p.statsOvr = ovr;
 return 0;
 }
+if (p.statsOvr != null && num(p.statsOvr, ovr) !== ovr) syncStats(p);
 const exp = expectedAvg(grp, ovr);
 if (statAvg(p.stats) >= exp - CFG.statGap) {
 p.statsOvr = ovr;
@@ -43646,6 +43660,19 @@ try { if (fixStats(p)) n++; } catch (e) { }
 v.fix = { done: true, year: num(s.year), n: n, at: Date.now() };
 if (n) save();
 return { n: n, done: true };
+}
+function catchUp() {
+const s = S(), v = state();
+if (!s || !v) return 0;
+if (v.catchVer === VERSION) return 0;
+let n = 0;
+(s.players || []).forEach(function (p) {
+if (!p || p.retired) return;
+try { if (syncStats(p)) n++; } catch (e) { }
+});
+v.catchVer = VERSION;
+if (n) save();
+return n;
 }
 
 function gapInfo(p) {
@@ -44015,13 +44042,15 @@ if (!(num(r.fee) >= 0) || !(num(r.wage) > 0) || !r.name) bad.push({ why: 'return
 return { ok: !bad.length, bad: bad.slice(0, 10), statLow: statLow, statHigh: statHigh, exported: (o.exported || []).length, pending: !!o.returnOffer };
 }
 
-function wrap(name, after) {
+function wrap(name, after, before) {
 const g = G();
 if (!g || typeof g[name] !== 'function' || g[name]._v165) return false;
 const raw = g[name];
 const w = function () {
+let ctx = null;
+if (before) { try { ctx = before(); } catch (e) { } }
 const r = raw.apply(this, arguments);
-try { after(r, arguments); } catch (e) { }
+try { after(r, arguments, ctx); } catch (e) { }
 return r;
 };
 w._v165 = true;
@@ -44033,18 +44062,28 @@ return true;
 function install() {
 const g = G();
 if (!g) return false;
-wrap('load', function (r) { if (r) { try { namesFix(); } catch (e) { } try { fixAll(); } catch (e) { } } });
-wrap('setState', function (r) { try { namesFix(); } catch (e) { } try { fixAll(); } catch (e) { } });
-wrap('adoptState', function (r) { try { namesFix(); } catch (e) { } try { fixAll(); } catch (e) { } });
-wrap('nextSeason', function (r) {
-const s = S();
-const before = {};
-try { (s && s.players || []).forEach(function (p) { if (p && !p.retired) before[p.id] = num(p.ovr, 60); }); } catch (e) { }
+const afterLoad = function (r) {
+try { namesFix(); } catch (e) { }
+try { fixAll(); } catch (e) { }
+try { catchUp(); } catch (e) { }
+};
+wrap('load', function (r) { if (r) afterLoad(r); });
+wrap('setState', function (r) { afterLoad(r); });
+wrap('adoptState', function (r) { afterLoad(r); });
+wrap('nextSeason', function (r, args, before) {
 if (r && r.ok) {
 try { syncAll(before); } catch (e) { }
+try { catchUp(); } catch (e) { }
 try { tickReturn(); } catch (e) { }
 try { save(); } catch (e) { }
 }
+}, function () {
+const s = S();
+const before = {};
+try {
+(s && s.players || []).forEach(function (p) { if (p && !p.retired) before[p.id] = num(p.ovr, 60); });
+} catch (e) { }
+return before;
 });
 try {
 const GM = window.DG_GM;
@@ -44073,6 +44112,7 @@ function boot() {
 try { install(); } catch (e) { }
 try { namesFix(); } catch (e) { }
 try { fixAll(); } catch (e) { }
+try { catchUp(); } catch (e) { }
 try { tickReturn(); } catch (e) { }
 }
 if (document.readyState === 'complete') boot();
@@ -44083,7 +44123,7 @@ window.DG_V165 = {
 VERSION: VERSION, CFG: CFG, OFF: OFF, W: W, KEYS: KEYS,
 state: state, ovState: ovState, groupOf: groupOf,
 youthPot: youthPot, profile: profile, expectedAvg: expectedAvg, statAvg: statAvg,
-statGrow: statGrow, syncStats: syncStats, syncAll: syncAll,
+statGrow: statGrow, syncStats: syncStats, syncAll: syncAll, catchUp: catchUp,
 fixStats: fixStats, fixAll: fixAll, namesFix: namesFix, isNumName: isNumName,
 gapInfo: gapInfo, gapWarn: gapWarn, scoutWatch: scoutWatch,
 exported: exported, recordExport: recordExport,
@@ -65823,9 +65863,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.5';
+return '1.6.6';
 }
-const V150_UI = '1.6.5';
+const V150_UI = '1.6.6';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -67832,7 +67872,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.5',
+version: (V165 && V165.VERSION) || '1.6.6',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
