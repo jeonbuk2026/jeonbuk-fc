@@ -20705,6 +20705,7 @@ function ensurePool(s0) {
 const s = s0 || S();
 if (!s || !s.window || !Array.isArray(s.window.targets)) return 0;
 const dy = marketDy(s);
+if (poolHealthy(s)) { if (s.v6) s.v6.pool = s.window.targets.length; return s.window.targets.length; }
 const goneNames = Object.create(null);
 try {
 const DED = window.DG_V9D;
@@ -20775,8 +20776,14 @@ V162.balanceRosters(s, { total: 350 });
 }
 }
 } catch (e) { }
-if (s.v6) s.v6.pool = s.window.targets.length;
+if (s.v6) { s.v6.pool = s.window.targets.length; s.v6.poolYear = Number(s.year) || 0; }
 return s.window.targets.length;
+}
+function poolHealthy(s) {
+try {
+if (window.DG_V162 && typeof DG_V162.healthy === 'function') return !!DG_V162.healthy(s);
+} catch (e) { }
+return false;
 }
 function poolSize() {
 const s = S();
@@ -21996,6 +22003,7 @@ G.__v8prune = true;
 return true;
 }
 
+let youthCache = { key: '', list: null };
 function pruneYouthSeen(v, s) {
 const ys = v && v.youthSeen;
 if (!ys || typeof ys !== 'object') return 0;
@@ -22022,6 +22030,11 @@ const s = S();
 if (!s) return [];
 const v = state();
 const lvl = facLevel();
+const ab = (function () { try { return (absences().list || []).length; } catch (e) { return 0; } })();
+const cacheKey = [s.year, (s.season && s.season.round) || 0, lvl, (s.players || []).length,
+(v.callups || []).length, ((s.window && s.window.targets) || []).length, ab,
+(s.players || []).reduce(function (a, x) { return a + String((x && x.name) || '').length; }, 0)].join(':');
+if (youthCache.key === cacheKey && youthCache.list) return youthCache.list;
 const taken = {};
 v.callups.forEach(c => { taken[c.name] = 1; });
 (s.players || []).forEach(p => { if (p && p.name) taken[p.name] = 1; });
@@ -22101,6 +22114,7 @@ if (cand) out.push(cand);
 });
 }
 out.forEach(c => { if (c && c.name) v.youthSeen[c.name] = Number(s.year) || 0; });
+youthCache = { key: cacheKey, list: out };
 return out;
 }
 
@@ -23165,6 +23179,10 @@ if (!b.gemNames || typeof b.gemNames !== 'object') b.gemNames = {};
 if (!b.gemSignedNames || typeof b.gemSignedNames !== 'object') b.gemSignedNames = {};
 if (!Array.isArray(b.extras)) b.extras = [];
 if (!Array.isArray(b.reserved)) b.reserved = [];
+const fixNonce = function (g) { if (g && typeof g === 'object' && g.nonce === undefined) g.nonce = null; };
+b.gems.forEach(fixNonce);
+b.extras.forEach(fixNonce);
+b.reserved.forEach(function (r) { if (r && r.gem) fixNonce(r.gem); });
 const y0 = s ? s.year : 0;
 b.extras = b.extras.filter(g => g && g.id && (g.year == null || Number(g.year) === Number(y0)));
 b.reserved = b.reserved.filter(r => r && r.id && r.gem && Number(r.year) === Number(y0));
@@ -23532,7 +23550,7 @@ taken[name] = 1;
 if (b) { if (!b.gemNames || typeof b.gemNames !== 'object') b.gemNames = {}; b.gemNames[name] = s ? s.year : 0; }
 out.push({
 id: 'gem_' + nation + '_' + (s ? s.year : 0) + '_' + i + '_' + (hashStr(name + pos + nonce) % 997),
-nonce: nonce || undefined,
+nonce: nonce || null,
 name: name,
 nation: nation, pos: pos, age: age, ovr: ovr, pot: pot,
 fee: fee, wage: 120 + Math.round(rnd() * 140),
@@ -26427,6 +26445,7 @@ FOREIGN[nat].given.forEach(function (g) { if (!NATION_OF_GIVEN[g]) NATION_OF_GIV
 });
 
 const reserved = Object.create(null);
+const LEDGER_CAP = 4000;
 let issuedCache = { key: '', set: null };
 function N() {
 const s = S();
@@ -26461,6 +26480,7 @@ set[n] = 1;
 r.issued = r.issued ? (r.issued + ',' + n) : n;
 r.n = (r.n || 0) + 1;
 issuedCache = { key: r.issued.length + ':' + r.n, set: set };
+if (usedCache.set) usedCache.set[n] = 1;
 try { DG_NAMES_STAT(n); } catch (e) { }
 }
 return n;
@@ -26477,6 +26497,71 @@ function registry() {
 const r = N();
 return r ? { v: r.v || 2, n: r.n || 0, issued: r.issued, stat: r.stat, recent: r.recent } : null;
 }
+
+function keepAliveNames(s) {
+const keep = Object.create(null);
+const add = function (n) { const v = String(n == null ? '' : n).trim(); if (v) keep[v] = 1; };
+if (!s) return keep;
+(s.players || []).forEach(function (p) { if (p) add(p.name); });
+((s.window && s.window.targets) || []).forEach(function (t) { if (t) add(t.name); });
+(s.staff || []).forEach(function (x) { if (x) add(x.name); });
+try { add((s.manager || {}).name); add((s.coach || {}).name); } catch (e) { }
+try { ((s.v8 && s.v8.callups) || []).forEach(function (c) { if (c) add(c.name); }); } catch (e) { }
+try { Object.keys((s.v8 && s.v8.youthSeen) || {}).forEach(add); } catch (e) { }
+try {
+const b = s.v8b || {};
+['gems', 'extras'].forEach(function (k) { (b[k] || []).forEach(function (g) { if (g) add(g.name); }); });
+(b.reserved || []).forEach(function (r) { if (r && r.gem) add(r.gem.name); });
+Object.keys(b.gemNames || {}).forEach(add);
+Object.keys(b.gemSignedNames || {}).forEach(add);
+} catch (e) { }
+try {
+const h = s.hall || {};
+['players', 'legends', 'small', 'candidates'].forEach(function (k) { (h[k] || []).forEach(function (x) { if (x) add(x.name); }); });
+} catch (e) { }
+try {
+const th = s.transferHistory || {};
+['out', 'moved', 'in'].forEach(function (k) { Object.keys(th[k] || {}).forEach(add); });
+if (Array.isArray(th.old)) th.old.forEach(add);
+const yNow = Number(s.year) || 0;
+Object.keys(th.retired || {}).forEach(function (n) {
+const r0 = th.retired[n] || {};
+const y0 = Number(r0.year) || 0;
+if (r0.from !== '이적시장 리셋' || !y0 || y0 >= yNow - 1) add(n);
+});
+} catch (e) { }
+try {
+const h2 = (s.v9 && s.v9.trade && s.v9.trade.in && s.v9.trade.in.history) || [];
+h2.forEach(function (e) { if (e) { add(e.out); add(e.in); } });
+} catch (e) { }
+return keep;
+}
+function pruneCap(opts) {
+const s = S(), r = N();
+if (!s || !r) return { ok: false };
+const cap = Math.max(500, Number((opts && opts.cap) || LEDGER_CAP));
+const toks = (typeof r.issued === 'string' && r.issued) ? r.issued.split(',').filter(Boolean) : [];
+if (toks.length <= cap) return { ok: true, before: toks.length, after: toks.length, dropped: 0, cap: cap };
+const keep = keepAliveNames(s);
+const need = Object.create(null);
+toks.forEach(function (n) { if (keep[n]) need[n] = 1; });
+let room = cap - Object.keys(need).length;
+for (let i = toks.length - 1; i >= 0 && room > 0; i -= 1) {
+const n = toks[i];
+if (!need[n]) { need[n] = 1; room -= 1; }
+}
+const final = [];
+const seenF = Object.create(null);
+toks.forEach(function (n) { if (need[n] && !seenF[n]) { seenF[n] = 1; final.push(n); } });
+if (final.length === toks.length) return { ok: true, before: toks.length, after: toks.length, dropped: 0, cap: cap };
+r.issued = final.join(',');
+r.n = final.length;
+issuedCache = { key: r.issued.length + ':' + r.n, set: null };
+usedCache = { key: '', set: null };
+r.prune = { at: Date.now(), year: Number(s.year) || 0, before: toks.length, after: final.length, cap: cap };
+return { ok: true, before: toks.length, after: final.length, dropped: toks.length - final.length, cap: cap };
+}
+function resetCaches() { issuedCache = { key: '', set: null }; usedCache = { key: '', set: null }; return true; }
 function issuedCount() { const r = N(); return r ? (r.n || 0) : 0; }
 function isIssued(name) { return !!issuedSet()[String(name || '').trim()]; }
 
@@ -26555,13 +26640,13 @@ function addRows(out, arr) {
 }
 let usedCache = { key: '', set: null };
 function usedKey() {
-const s = S(), r = N();
-const n = r ? (r.n + ':' + r.issued.length) : '0';
-if (!s) return n + '|-';
+const s = S();
+if (!s) return 'none';
 const t = (s.window && s.window.targets) || [];
-return n + '|' + [s.year, (s.players || []).length, t.length, (t[0] && t[0].id) || '', (t[t.length - 1] && t[t.length - 1].id) || '',
+return [s.year, (s.players || []).length, t.length, (t[0] && t[0].id) || '', (t[t.length - 1] && t[t.length - 1].id) || '',
 ((s.hall && s.hall.candidates) || []).length, (s.staff || []).length,
-(s.v8 && s.v8.youthSeen) ? Object.keys(s.v8.youthSeen).length : 0].join(':') + '|' + Object.keys(reserved).length;
+(s.v8 && s.v8.youthSeen) ? Object.keys(s.v8.youthSeen).length : 0,
+(s.transferHistory && s.transferHistory.retired) ? Object.keys(s.transferHistory.retired).length : 0].join(':');
 }
 function buildUsed() {
 const key0 = usedKey();
@@ -26641,6 +26726,7 @@ function reserve(name) {
 if (!name) return name;
 const n = String(name).trim();
 reserved[n] = 1;
+if (usedCache.set) usedCache.set[n] = 1;
 register(n);            /* v1.6.2 — 예약도 발급이다(한 번 쓰인 이름은 다시 안 나온다) */
 return name;
 }
@@ -26883,6 +26969,8 @@ looksForeign: looksForeign, inferNation: inferNation,
 scan: scan, poolSize: poolSize, audit: audit,
 registry: registry, issuedCount: issuedCount, isIssued: isIssued,
 register: register, migrate: migrate, clubSeedNames: clubSeedNames,
+pruneCap: pruneCap, keepAliveNames: keepAliveNames, LEDGER_CAP: LEDGER_CAP,
+_resetCaches: resetCaches,
 };
 })();
 
@@ -28412,7 +28500,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.9', state, boot, install,
+VERSION, DISPLAY: '1.6.10', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -39870,7 +39958,7 @@ if (!window.DG_GAME) setTimeout(function () { try { install(); } catch (e) { } }
 const VERSION = '1.3.0';
 const RIVALS = ['ulsan', 'seoul', 'suwon'];
 const DEADLINE_ROUNDS = [3, 11];
-const SHELF_MAX = 12;
+const SHELF_MAX = 60;
 
 const TERMS = { money: '이적 자금', fans: '민심', board: '보드 신뢰' };
 
@@ -40413,13 +40501,26 @@ if (at >= 0) out[at] = row; else out.unshift(row);
 return out;
 }
 function shelfSummary() {
-const rows = shelfRows(12);
+const s = S();
+const v = V130();
+const list = v ? (v.shelf() || []) : [];
+const yNow = s ? num(s.year) : 0;
 let seasons = 0, games = 0, titles = 0;
-rows.forEach(function (r) {
-if (!r.live) seasons++;
-games += (r.results || '').replace(/-/g, '').length;
-if (r.champion) titles++;
+list.forEach(function (r) {
+if (!r) return;
+if (yNow && num(r.year) === yNow) return;
+seasons += 1;
+const wdl = num(r.w) + num(r.d) + num(r.l);
+games += wdl > 0 ? wdl : String(r.results || '').replace(/-/g, '').length;
+if (r.champion) titles += 1;
 });
+const car = (s && s.career) || null;
+if (car) {
+const cg = num(car.w) + num(car.d) + num(car.l);
+if (num(car.seasons) > seasons) seasons = num(car.seasons);
+if (cg > games) games = cg;
+if (num(car.titles) > titles) titles = num(car.titles);
+}
 return { seasons: seasons, games: games, titles: titles };
 }
 
@@ -42050,7 +42151,12 @@ if (!v.rosters || typeof v.rosters !== 'object') v.rosters = {};
 if (!Array.isArray(v.drop)) v.drop = [];      /* 로스터 정리로 뺀 이름 — 정적 풀 재주입 차단 */
 if (typeof v.genN !== 'number') v.genN = 0;   /* v1.6.3 — 생성 행 id 일련번호(재사용 0) */
 if (!Array.isArray(v.recycle)) v.recycle = []; /* v1.6.5 — 버린 이름 재활용(이름 고갈 방지) */
+if (!v.keyGone || typeof v.keyGone !== 'object') v.keyGone = {};
 return v;
+}
+function marketLimitOf(pos) {
+try { if (window.DG_GAME && DG_GAME.retirementAge) return DG_GAME.retirementAge(pos); } catch (e) { }
+return String(pos) === 'GK' ? 39 : 38;
 }
 function liveK1Clubs() {
 const s = S();
@@ -42075,25 +42181,33 @@ const str = num((t && t.str) || (p && p.str) || (row && row.str)) || 70;
 const key = (t && Array.isArray(t.key) && t.key.length) ? t.key.slice()
 : ((p && Array.isArray(p.key)) ? p.key.slice() : []);
 const keyPos = (t && t.keyPos) || (p && p.keyPos) || 'ST';
-out.push({ id: id, name: name, short: short, str: str, key: key, keyPos: keyPos });
+const goneK = keyGoneMap();
+out.push({ id: id, name: name, short: short, str: str,
+key: key.filter(function (n) { return !goneK[n]; }), keyPos: keyPos });
 });
 return out.length >= 11 ? out : null;
+}
+function keyGoneMap() {
+try { const v = state(); return (v && v.keyGone) || {}; } catch (e) { return {}; }
 }
 function k1Clubs() {
 const live = liveK1Clubs();
 if (live) return live;
+const gone = keyGoneMap();
 try {
 const vd = V140();
 if (vd && vd.roster) {
 return vd.roster().k1.filter(function (t) { return t && !t.me; }).map(function (t) {
-return { id: t.id, name: t.name, short: t.short || t.name, str: num(t.str) || 70, key: (t.key || []).slice(), keyPos: t.keyPos || 'ST' };
+return { id: t.id, name: t.name, short: t.short || t.name, str: num(t.str) || 70,
+key: (t.key || []).filter(function (n) { return !gone[n]; }), keyPos: t.keyPos || 'ST' };
 });
 }
 } catch (e) { }
 try {
 const d = D() || {};
 return (d.TEAMS || []).filter(function (t) { return t && !t.me; })
-.map(function (t) { return { id: t.id, name: t.name, short: t.short || t.name, str: num(t.str) || 70, key: (t.key || []).slice(), keyPos: t.keyPos || 'ST' }; });
+.map(function (t) { return { id: t.id, name: t.name, short: t.short || t.name, str: num(t.str) || 70,
+key: (t.key || []).filter(function (n) { return !gone[n]; }), keyPos: t.keyPos || 'ST' }; });
 } catch (e) { return []; }
 }
 function clubByName(name) {
@@ -42265,6 +42379,7 @@ if (!s || !s.window || !Array.isArray(s.window.targets)) return { ok: false };
 const o = opts || {};
 const st = state();
 normalizePool(s.window.targets);
+try { dropOveraged(s); } catch (e) { }
 const mine0 = mySet(s);
 s.window.targets = s.window.targets.filter(function (t) { return !(t && t.name && mine0[t.name]); });
 const clubs = k1Clubs();
@@ -42861,6 +42976,49 @@ if (n !== 14) out.push({ club: c.short, n: n });
 return out;
 }
 
+function healthy(s0) {
+const s = s0 || S();
+if (!s || !s.window || !Array.isArray(s.window.targets)) return false;
+const t = s.window.targets;
+if (t.length !== 350) return false;
+if (!s.v6 || Number(s.v6.poolYear) !== Number(s.year)) return false;
+const NUMNAME = /\s?\d{1,4}$/;
+for (let i = 0; i < t.length; i += 1) {
+const x = t[i];
+if (!x || !x.name || !x.pos) return false;
+const age = num(x.age);
+if (!(age < marketLimitOf(x.pos)) || age > 50) return false;
+if (NUMNAME.test(String(x.name))) return false;
+if (x.heat == null || !Number.isFinite(Number(x.heat))) return false;
+}
+return drift(s).length === 0;
+}
+
+function dropOveraged(s0) {
+const s = s0 || S();
+if (!s || !s.window || !Array.isArray(s.window.targets)) return 0;
+const v = state();
+const gone = (v && v.keyGone) || {};
+const keySet = Object.create(null);
+k1Clubs().forEach(function (c) { (c.key || []).forEach(function (n) { keySet[n] = 1; }); });
+const th = (s.transferHistory && s.transferHistory.retired) ? s.transferHistory : null;
+const before = s.window.targets.length;
+s.window.targets = s.window.targets.filter(function (t) {
+if (!t) return false;
+if (t.tradeIn || t.discovered || t.signed) return true;
+const age = num(t.age);
+if (age < marketLimitOf(t.pos) && age <= 50) return true;
+const n = String(t.name || '').trim();
+if (n) {
+dropName(s, n);
+if (keySet[n] || t.keyHint) gone[n] = num(s.year) || 1;
+try { if (th && !th.retired[n]) th.retired[n] = { year: num(s.year), from: '정년' }; } catch (e) { }
+}
+return false;
+});
+return before - s.window.targets.length;
+}
+
 function audit(s0) {
 const s = s0 || S();
 if (!s) return { ok: false };
@@ -42880,7 +43038,7 @@ rows14.forEach(function (t) { const k = groupOf(detailFree(t && t.pos)); if (g[k
 groups[c.id] = g;
 if (n !== 14) bad.push({ club: c.short, n: n });
 const keys = (c.key || []).filter(function (k) { return clubRows(c.name, s).some(function (t) { return t.name === k; }); });
-const need = Math.max(1, Math.min(3, (c.key || []).length));
+const need = Math.min(3, (c.key || []).length);
 if (keys.length < need) bad.push({ club: c.short, keys: keys.length, need: need });
 });
 const nm = NAMES();
@@ -42907,7 +43065,10 @@ const s = rawNew.apply(g, arguments);
 try {
 normalizePool((window.DG_DATA_V6 || {}).POOL || []);
 if (NAMES() && NAMES().migrate) NAMES().migrate();
-if (s) balanceRosters(s, { total: 350 });
+if (s) {
+balanceRosters(s, { total: 350 });
+try { if (window.DG_V8 && DG_V8.youthPool) DG_V8.youthPool(); } catch (e) { }
+}
 } catch (e) { try { window.__v162Err = String(e) + ' | ' + (e && e.stack || ''); } catch (e2) { } }
 return s;
 };
@@ -42926,6 +43087,8 @@ const s = S();
 if (s) {
 normalizePool((window.DG_DATA_V6 || {}).POOL || []);
 balanceRosters(s, { total: 350 });
+try { if (NAMES() && NAMES().pruneCap) NAMES().pruneCap(); } catch (e) { }
+try { if (window.DG_V8 && DG_V8.youthPool) DG_V8.youthPool(); } catch (e) { }
 try { s.__v162Last = { total: s.window.targets.length, at: Date.now() }; } catch (e) { }
 }
 } catch (e) { }
@@ -42942,6 +43105,8 @@ const s = rawLoad.apply(g, arguments);
 try {
 if (NAMES() && NAMES().migrate) NAMES().migrate();
 if (s) normalizePool(s.window && s.window.targets);
+if (s && !healthy(s)) balanceRosters(s, { total: 350 });
+try { if (s && window.DG_V8 && DG_V8.youthPool) DG_V8.youthPool(); } catch (e) { }
 } catch (e) { }
 return s;
 };
@@ -42975,7 +43140,7 @@ const w = function () {
 const n = rawPool.apply(this, arguments);
 try {
 const s = S();
-if (s && !(s.__v162PoolAt && (Date.now() - s.__v162PoolAt) < 500)) balanceRosters(s, { total: 350 });
+if (s && !healthy(s) && !(s.__v162PoolAt && (Date.now() - s.__v162PoolAt) < 500)) balanceRosters(s, { total: 350 });
 } catch (e) { }
 return n;
 };
@@ -43005,7 +43170,7 @@ if (v6 && typeof v6.init === 'function' && !v6.init.__v162) {
 const rawInit = v6.init;
 const w = function () {
 const r = rawInit.apply(this, arguments);
-try { const s = S(); if (s) balanceRosters(s, { total: 350 }); } catch (e) { }
+try { const s = S(); if (s && !healthy(s)) balanceRosters(s, { total: 350 }); } catch (e) { }
 return r;
 };
 w.__v162 = true;
@@ -43020,7 +43185,7 @@ const w = function (s0, opts) {
 const o = Object.assign({}, opts || {});
 if (!(Number(o.total) > 0)) o.total = 350;
 const r = rawBal.call(this, s0, o);
-try { const s = S(); if (s) balanceRosters(s, { total: 350 }); } catch (e) { }
+try { const s = S(); if (s && !healthy(s)) balanceRosters(s, { total: 350 }); } catch (e) { }
 return r;
 };
 w.__v162 = true;
@@ -43078,6 +43243,7 @@ posOf: posOf, groupOf: groupOf, detailFree: detailFree,
 k1Clubs: k1Clubs, liveK1Clubs: liveK1Clubs, clubByName: clubByName, clubRows: clubRows, clubKey: clubKey, isKey: isKey,
 franchise: franchise, isFranchise: isFranchise, seedRow: seedRow,
 balanceRosters: balanceRosters, takeRecycled: takeRecycled, rosterOf: rosterOf, scorer: scorer, carder: carder,
+healthy: healthy, dropOveraged: dropOveraged, marketLimitOf: marketLimitOf,
 dropName: dropName,              /* v1.6.9 — 번호 이름 재등록 가드 확인용 */
 padK1: padK1, genExtraRow: genExtraRow, fixPosNat: fixPosNat,
 retireHeirs: retireHeirs, makeHeir: makeHeir,
@@ -43759,7 +43925,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.9';
+const VERSION = '1.6.10';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -44095,11 +44261,26 @@ return n;
 }
 function sweepSeedPool() {
 let n = 0;
+const sweepMap = function (pool) {
+if (!pool) return;
+Object.keys(pool).forEach(function (k) {
+const t = pool[k];
+if (t && Array.isArray(t.key)) n += pruneNumList(t.key);
+});
+};
 try {
 const vd = window.DG_V140_DATA;
-const pool = vd && vd.POOL;
-if (pool) Object.keys(pool).forEach(function (k) {
-const t = pool[k];
+if (vd && vd.POOL) sweepMap(vd.POOL);
+if (vd && vd.roster) {
+const r = vd.roster();
+(r.k1 || []).concat(r.k2 || []).forEach(function (t) {
+if (t && Array.isArray(t.key)) n += pruneNumList(t.key);
+});
+}
+} catch (e) { }
+try { if (window.DG_V9L && window.DG_V9L.POOL) sweepMap(window.DG_V9L.POOL); } catch (e) { }
+try {
+((window.DG_DATA || {}).TEAMS || []).forEach(function (t) {
 if (t && Array.isArray(t.key)) n += pruneNumList(t.key);
 });
 } catch (e) { }
@@ -44151,12 +44332,15 @@ return dup;
 function namesFix(force) {
 const s = S(), v = state();
 if (!s || !v) return { ok: false, n: 0 };
-if (v.namesFix && v.namesFix.done && Number(v.namesFix.v) === 9 && !force) return { ok: true, skipped: true, before: v.namesFix.before, after: v.namesFix.after };
+if (v.namesFix && v.namesFix.done && Number(v.namesFix.v) === 10 && !force) return { ok: true, skipped: true, before: v.namesFix.before, after: v.namesFix.after };
 const r = s.names;
 const before = r ? num(r.n) : 0;
 const tokens = (r && typeof r.issued === 'string') ? r.issued.split(',').filter(Boolean) : [];
 const numeric = tokens.filter(isNumName).length;
 const keep = collectStateNames(s);
+/* v1.6.10-p1 (병합측) — 장부 축소 시 keepAliveNames(거래 이력·원석·스태프 포함)도 보존 */
+try { const ka = (window.DG_NAMES && DG_NAMES.keepAliveNames) ? DG_NAMES.keepAliveNames(s) : null;
+if (ka) Object.keys(ka).forEach(function (n) { if (n) keep[n] = 1; }); } catch (e) { }
 const keepArr = Object.keys(keep);
 const bloated = before > 1500 || tokens.length > 1500;
 const storeRef = { n: 0 };
@@ -44166,8 +44350,10 @@ const hasNumeric = (s.players || []).some(function (p) { return p && isNumName(p
 || ((s.window && s.window.targets) || []).some(function (t) { return t && isNumName(t.name); });
 if (!bloated && !numeric && !hasNumeric && !storeN && !dupN) {
 pruneLedger(s);
-v.namesFix = { v: 9, done: true, year: num(s.year), before: before, after: before, renamed: 0, at: Date.now() };
-return { ok: true, before: before, after: before, renamed: 0, n: 0 };
+let cap = null;
+try { cap = (window.DG_NAMES && DG_NAMES.pruneCap) ? DG_NAMES.pruneCap() : null; } catch (e) { cap = null; }
+v.namesFix = { v: 10, done: true, year: num(s.year), before: before, after: before, renamed: 0, at: Date.now(), cap: cap };
+return { ok: true, before: before, after: before, renamed: 0, n: 0, cap: cap };
 }
 if (!s.names || typeof s.names !== 'object') s.names = { v: 2, issued: '', recent: {}, stat: {}, n: 0 };
 const merged = [];
@@ -44192,10 +44378,12 @@ const h = s.hall || {};
 try { const o = ovState(); (o.exported || []).forEach(function (x) { reissueName(x, ref); }); } catch (e) { }
 const pruned = pruneLedger(s);
 const deduped = dedupeNames(s, ref);
+let cap = null;
+try { cap = (window.DG_NAMES && DG_NAMES.pruneCap) ? DG_NAMES.pruneCap() : null; } catch (e) { cap = null; }
 v.namesFix = {
-v: 9, done: true, year: num(s.year), before: before, after: s.names.n,
+v: 10, done: true, year: num(s.year), before: before, after: s.names.n,
 dropped: Math.max(0, before - s.names.n), renamed: ref.n, at: Date.now(),
-stores: storeN, pruned: pruned, deduped: deduped
+stores: storeN, pruned: pruned, deduped: deduped, cap: cap
 };
 save();
 return { ok: true, before: before, after: s.names.n, renamed: ref.n, numeric: numeric, stores: storeN, pruned: pruned, deduped: deduped };
@@ -46338,8 +46526,11 @@ audit: audit, install: install, boot: boot
              결재·이벤트는 홈 '오늘 할 일' 칩에 그대로 남아 있어 1터치로 열 수 있다. */
           closeModal();
           try { closeSheet(); } catch (e) { }
+          /* v1.6.10 — 첫 렌더 가드를 '렌더가 끝나면 바로' 해제한다.
+             예전에는 maybeEvents 안에서만 플래그를 꺼서, 첫 렌더가 다른 이유(모달 열림·
+             라우트 제한)로 그 지점을 지나치면 플래그가 남아 다음 이벤트 팝업까지 건너뛰었다. */
           window.__DG_NO_AUTO_POP = 1;
-          render();
+          try { render(); } finally { window.__DG_NO_AUTO_POP = 0; }
           toast('이어서 진행합니다');
         }
         break;
@@ -48199,8 +48390,9 @@ audit: audit, install: install, boot: boot
     if (!S || !['office', 'squad', 'transfer', 'legends', 'manager', 'club', 'owner', 'business', 'fans', 'ceremony'].includes(UI.route)) return;
     if ($('modalWrap').classList.contains('open')) return;
     /* v1.6.9 — 이어하기(세이브 로드) 직후 첫 렌더에서는 자동 팝업을 열지 않는다.
-       홈 '오늘 할 일' 칩이 같은 결재·이벤트를 1터치로 열어 주므로 잃는 동선은 없다. */
-    if (window.__DG_NO_AUTO_POP) { window.__DG_NO_AUTO_POP = 0; return; }
+       홈 '오늘 할 일' 칩이 같은 결재·이벤트를 1터치로 열어 주므로 잃는 동선은 없다.
+       v1.6.10 — 플래그 해제는 호출부(이어하기 렌더의 finally)가 한다. */
+    if (window.__DG_NO_AUTO_POP) return;
     if (S.window.settled && !S.window.settled.shown && ['office', 'transfer', 'club'].includes(UI.route)) {
       showWindowSummaryCard();
       return;
@@ -55017,6 +55209,7 @@ try { AU.setNegotiateTense(false); } catch (e) { }
 } catch (e) { }
 if (s._sfx) { const n = s._sfx; s._sfx = null; playSfx(n); }
 if (s._mood) { const n = s._mood; s._mood = null; setTimeout(() => playSfx(n), 700); }
+try { if (window.__DG_NO_AUTO_POP) window.__DG_NO_AUTO_POP = 0; } catch (e) { }
 try { window.DG_UI && (window.DG_UI.render = render); } catch (e) { }
 }
 
@@ -60459,7 +60652,7 @@ UI.route = st === 'camp' ? 'camp' : st === 'carry' ? 'carry' : st === 'seasonend
 try { ensureSeasonDone('auto-resume'); } catch (e) { }
 try { G.save(); } catch (e) { }
 window.__DG_NO_AUTO_POP = 1;
-render();
+try { render(); } finally { window.__DG_NO_AUTO_POP = 0; }
 try { toast('세이브를 불러왔습니다 — ' + s.year + ' 시즌 ' + ((s.season && s.season.round) || 0) + 'R'); } catch (e) { }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v9AutoResume);
@@ -66357,9 +66550,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.8';
+return '1.6.10';
 }
-const V150_UI = '1.6.8';
+const V150_UI = '1.6.10';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -68366,7 +68559,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.9',
+version: (V165 && V165.VERSION) || '1.6.10',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
