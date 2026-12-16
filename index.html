@@ -11140,6 +11140,16 @@ renderCoachAnnouncement, renderWindowSummary, renderFanStatement, renderRetireme
 renderSponsorDeal, renderLegendRole, renderPlayerMeeting, renderGmCareer, renderNationalCallup,
 _size: { W, H }
 };
+function dataUrlBlob(d) {
+try {
+const parts = String(d).split(',');
+const bin = atob(parts[1] || '');
+const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+const arr = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+return new Blob([arr], { type: mime });
+} catch (e) { return null; }
+}
 const adapter = {
 _impl() { return (window.DakgongShareCard && typeof window.DakgongShareCard.renderOfficialSigning === 'function') ? window.DakgongShareCard : fallback; },
 renderOfficialSigning(p) {
@@ -11202,6 +11212,11 @@ renderPlayerMeeting(p) {
 const i = this._impl();
 if (i.renderPlayerMeeting) return Promise.resolve(i.renderPlayerMeeting(p));
 return fallback.renderPlayerMeeting(p);
+},
+renderPlayerMeetingBlob(p) {
+const i = this._impl();
+if (i.renderPlayerMeetingBlob) return Promise.resolve(i.renderPlayerMeetingBlob(p));
+return this.renderPlayerMeeting(p).then(dataUrlBlob);
 },
 renderGmCareer(p) {
 const i = this._impl();
@@ -28894,7 +28909,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.14', state, boot, install,
+VERSION, DISPLAY: '1.6.15', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -42131,8 +42146,7 @@ function protegees(coachName) {
 const coach = coachOf(coachName);
 const g = coach ? group(coach.pos) : 'MF';
 const free = youngPool().filter(function (p) { return !p.mentor || p.mentor === String(coachName); });
-let list = free.filter(function (p) { return p.age <= 23 || p.youth; });
-if (!list.length) list = free;
+const list = free.filter(function (p) { return p.age <= 23 || p.youth; });
 list.forEach(function (p) {
 p.sameGroup = p.group === g;
 p.current = p.mentor === String(coachName);
@@ -42157,7 +42171,7 @@ const other = p.successorMentor;
 if (other && other !== coach.name) return { ok: false, msg: other + '의 멘토링을 이미 받고 있습니다' };
 const cur = activeLink(coach.name);
 if (cur && cur.playerId === String(p.id)) return { ok: false, msg: '이미 이 선수와 연결되어 있습니다' };
-if (!(num(p.age, 99) <= 23 || p.youth) && protegees(coach.name).length) {
+if (!(num(p.age, 99) <= 23 || p.youth)) {
 return { ok: false, msg: '멘토링 대상은 23세 이하 유망주·콜업 유스입니다' };
 }
 
@@ -44438,7 +44452,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.14';
+const VERSION = '1.6.15';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -45384,7 +45398,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.6.14';
+const VERSION = '1.6.15';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -49637,36 +49651,81 @@ lastImpatientAt = t;
 try { return AU.sfx('impatient'); } catch (e) { return false; }
 }
 
+let cardObjUrl = '', pendingMeet = null;
+function revokeCardUrl() { try { if (cardObjUrl) URL.revokeObjectURL(cardObjUrl); } catch (e) { } cardObjUrl = ''; }
+function noteBox(note) {
+return note ? `<div data-v105="card-note" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.34);font-size:12.5px;font-weight:800;color:#BFE8C9;line-height:1.45">${esc(note)}</div>` : '';
+}
 function cardModal(eyebrow, title, img, filename, note) {
 if (!img) return false;
+if (img.indexOf('blob:') === 0) { if (cardObjUrl !== img) { revokeCardUrl(); cardObjUrl = img; } }
+else revokeCardUrl();
 openModal(`
       <div class="eyebrow" style="color:#E3C77E">${esc(eyebrow)}</div>
       <h2 style="margin-top:4px">${esc(title)}</h2>
-      ${note ? `<div data-v105="card-note" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.34);font-size:12.5px;font-weight:800;color:#BFE8C9;line-height:1.45">${esc(note)}</div>` : ''}
-      <img src="${img}" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid rgba(227,199,126,.35)">
+      ${noteBox(note)}
+      <img src="${img}" width="351" height="468" decoding="async" style="width:100%;height:auto;border-radius:12px;margin-top:10px;border:1px solid rgba(227,199,126,.35)">
       <div class="btn-row">
         <button class="btn ghost" data-act="close">닫기</button>
         <a class="btn" download="${esc(filename || 'jeonbuk-card.png')}" href="${img}">이미지 저장</a>
       </div>`);
 return true;
 }
-
+const MEET_LABEL = { extend: '재계약 합의', retire: '은퇴 합의', transfer: '이적 합의', stay: '잔류 설득', youth_callup: '유스 콜업' };
+function meetNote(ex) { return ex.mentorNote || (ex.clauses || []).find(c => String(c || '').indexOf('🌱') === 0) || ''; }
+function meetBatch(fn) { const B = window.DG_BATCH; if (B && B.run) B.run(fn); else fn(); }
+function meetingSummary(playerId, outcome, extra) {
+try {
+const s = vS();
+const p = s && G.byId ? G.byId(playerId) : null;
+if (!p) return false;
+const ex = extra || {};
+const label = MEET_LABEL[outcome] || '단장 면담';
+const note = meetNote(ex);
+const rows = [];
+if (ex.badge) rows.push(['합의', ex.badge]);
+if (ex.term) rows.push(['기간·조건', ex.term]);
+if (ex.wage) rows.push(['주급', ex.wage]);
+if (ex.fee) rows.push(['이적료', ex.fee]);
+if (ex.newRole) rows.push(['새 보직', ex.newRole + (ex.department ? ' · ' + ex.department : '')]);
+if (ex.summary) rows.push(['요약', ex.summary]);
+const cl = (ex.clauses || []).filter(c => String(c || '').indexOf('🌱') !== 0);
+if (cl.length) rows.push(['특약', cl.join(' · ')]);
+pendingMeet = { playerId: playerId, outcome: outcome, extra: ex };
+openModal(`
+        <div class="eyebrow" style="color:#E3C77E">PLAYER MEETING · ${esc(label)}</div>
+        <h2 style="margin-top:4px">${esc(p.name)} · ${esc(label)}</h2>
+        <div class="sub">${p.age}세 · ${esc(p.pos || '')} · OVR ${Math.round(Number(p.ovr) || 0)}</div>
+        ${rows.length ? `<div class="card flat" style="margin-top:9px">${rows.map(r => `<div class="kv"><span class="k">${esc(r[0])}</span><span class="v">${esc(r[1])}</span></div>`).join('')}</div>` : ''}
+        ${noteBox(note)}
+        <div class="btn-row">
+          <button class="btn ghost" data-act="close">닫기</button>
+          <button class="btn" data-act="v4-card-make">합의 카드 만들기</button>
+        </div>`);
+return true;
+} catch (e) { return false; }
+}
 async function meetingCard(playerId, outcome, extra) {
 try {
 const s = vS();
 const p = s && G.byId ? G.byId(playerId) : null;
 if (!p) return false;
 const ex = extra || {};
-const data = await SC.renderPlayerMeeting({
+const opt = {
 clubName: '전북 현대', playerName: p.name, number: p.num, pos: p.pos, age: p.age,
 season: s.year, gmName: s.gm || '단장', outcome: outcome || 'extend',
 badge: ex.badge || '', term: ex.term, wage: ex.wage, fee: ex.fee, toClub: ex.toClub,
 newRole: ex.newRole, department: ex.department, quote: ex.quote || '',
 summary: ex.summary || '', clauses: ex.clauses || []
-});
-const label = { extend: '재계약 합의', retire: '은퇴 합의', transfer: '이적 합의', stay: '잔류 설득', youth_callup: '유스 콜업' }[outcome] || '단장 면담';
-const note = ex.mentorNote || (ex.clauses || []).find(c => String(c || '').indexOf('🌱') === 0) || '';
-return cardModal('PLAYER MEETING · 786×1048', p.name + ' · ' + label, data, 'jeonbuk-meeting-' + p.name + '.png', note);
+};
+let img = '';
+if (SC.renderPlayerMeetingBlob) {
+const blob = await SC.renderPlayerMeetingBlob(opt);
+if (blob) img = URL.createObjectURL(blob);
+}
+if (!img) img = await SC.renderPlayerMeeting(opt);
+const label = MEET_LABEL[outcome] || '단장 면담';
+return cardModal('PLAYER MEETING · 786×1048', p.name + ' · ' + label, img, 'jeonbuk-meeting-' + p.name + '.png', meetNote(ex));
 } catch (e) { return false; }
 }
 
@@ -51261,9 +51320,20 @@ startAuto({});
 break;
 }
 
+case 'v4-card-make': {
+const pm = pendingMeet;
+if (!pm) break;
+pendingMeet = null;
+if (!el.disabled) { el.disabled = true; el.textContent = '카드 만드는 중…'; }
+if (!(await meetingCard(pm.playerId, pm.outcome, pm.extra))) { el.disabled = false; el.textContent = '합의 카드 만들기'; toast('카드를 만들지 못했습니다', true); }
+break;
+}
 case 'v4-iv-open': {
 const q = G4.interviewQueue();
-if (q.length) openInterview(q[0]); else toast('대기 중인 면담이 없습니다');
+if (q.length) {
+if (UI.route !== 'squad') { try { go('squad'); } catch (e) { } }
+openInterview(q[0]);
+} else toast('대기 중인 면담이 없습니다');
 break;
 }
 case 'v4-rq-open': {
@@ -51277,6 +51347,7 @@ else UI.ivCards.push(id);
 { const q = G4.requestQueue(); if (q.length) openRequestModal(q[0]); }
 break;
 case 'v4-rq-stay': {
+meetBatch(() => {
 const cards = UI.ivCards.slice();
 const r = G4.resolveRequest(id, 'stay', { cards, wageRaise: cards.indexOf('money') >= 0 ? 10 : 0 });
 UI.ivCards = [];
@@ -51284,7 +51355,7 @@ closeModal(); render();
 AU.sfx('signing');
 toast(r.msg, !r.stayed);
 if (r.stayed) {
-meetingCard(id, 'stay', {
+meetingSummary(id, 'stay', {
 badge: '이적 요청', term: '잔류 합의', wage: (G.byId(id) && G.byId(id).wage) ? wage(G.byId(id).wage) + '/주' : '',
 quote: '알겠습니다. 여기서 하겠습니다.',
 clauses: (cards.indexOf('playing') >= 0 ? ['출전 보장 10경기'] : [])
@@ -51292,22 +51363,25 @@ clauses: (cards.indexOf('playing') >= 0 ? ['출전 보장 10경기'] : [])
 mentorNote: r.mentor && r.mentor.ok ? G4.mentorLine(r.mentor) : ''
 });
 }
+});
 break;
 }
 case 'v4-rq-allow': openAllowRequestModal(id); break;
 case 'v4-rq-allow-do': {
+meetBatch(() => {
 const r = G4.resolveRequest(id, 'allow', { sellOn: parseFloat(el.dataset.v) });
 UI.ivCards = [];
 closeModal(); render();
 AU.sfx('offer');
 toast(r.msg || '이적 허용');
 if (r.allowed) {
-meetingCard(id, 'transfer', {
+meetingSummary(id, 'transfer', {
 badge: '이적 요청', toClub: '이적 시장', fee: r.fee ? eok4(r.fee) : '다음 창', term: '이적 허용',
 quote: '새로운 곳에서 뛰겠습니다. 감사했습니다.',
 clauses: ['셀온 ' + (parseFloat(el.dataset.v) || 15) + '%']
 });
 }
+});
 break;
 }
 case 'v4-owner-open': { const ev = G.S.v4.events.owner; if (ev) openOwnerModal(ev); break; }
@@ -51345,6 +51419,7 @@ break;
 case 'v4-iv-retire': interviewRoleModal(id); break;
 case 'v4-iv-renew': interviewRenewModal(id); break;
 case 'v4-iv-role': {
+meetBatch(() => {
 const r = G4.resolveInterview(id, 'retire', { cards: UI.ivCards.slice(), role: el.dataset.v });
 UI.ivCards = [];
 closeModal(); render();
@@ -51353,7 +51428,7 @@ if (r.accepted) {
 AU.sfx('ceremony');
 const p = G.byId(id) || {};
 const def = V4D.POSTS.find(x => x.id === el.dataset.v) || { name: '코치', eff: '' };
-meetingCard(id, 'retire', {
+meetingSummary(id, 'retire', {
 newRole: def.name, department: POST_DEPT[el.dataset.v] || '구단',
 term: '시즌 종료 · 은퇴', badge: '은퇴 면담',
 quote: '여기서 마무리하겠습니다. 마지막까지 이 유니폼을 입고 싶습니다.',
@@ -51362,9 +51437,11 @@ clauses: (r.mentor && r.mentor.ok ? [G4.mentorLine(r.mentor)] : []),
 mentorNote: r.mentor && r.mentor.ok ? G4.mentorLine(r.mentor) : ''
 });
 }
+});
 break;
 }
 case 'v4-iv-renew-do': {
+meetBatch(() => {
 const raise = parseFloat(el.dataset.v);
 const r = G4.resolveInterview(id, 'renew', { cards: UI.ivCards.slice(), wageRaise: raise });
 UI.ivCards = [];
@@ -51373,7 +51450,7 @@ toast(r.msg, !r.accepted);
 if (r.accepted) {
 AU.sfx('signing');
 const p = G.byId(id) || {};
-meetingCard(id, 'extend', {
+meetingSummary(id, 'extend', {
 term: '1년' + (raise ? ' · 주급 ' + (raise > 0 ? '+' : '') + raise + '%' : ' · 주급 동결'),
 wage: p.wage ? wage(p.wage) + '/주' : '', badge: '은퇴 면담',
 quote: '1년 더 하겠습니다. 약속은 잊지 않겠습니다.',
@@ -51381,20 +51458,23 @@ clauses: (r.mentor && r.mentor.ok ? [G4.mentorLine(r.mentor)] : []),
 mentorNote: r.mentor && r.mentor.ok ? G4.mentorLine(r.mentor) : ''
 });
 }
+});
 break;
 }
 case 'v4-iv-transfer': {
+meetBatch(() => {
 const r = G4.resolveInterview(id, 'transfer', { cards: UI.ivCards.slice() });
 UI.ivCards = [];
 closeModal(); render();
 toast(r.msg, !r.accepted);
 if (r.accepted) {
 const p = G.byId(id) || {};
-meetingCard(id, 'transfer', {
+meetingSummary(id, 'transfer', {
 toClub: '이적 시장', fee: p.value ? eok4(p.value) : '', term: '이적 허용',
 badge: '이적 허용', quote: '보내주셔서 감사합니다. 뛸 수 있는 곳으로 가겠습니다.'
 });
 }
+});
 break;
 }
 
@@ -51776,6 +51856,9 @@ window.DG_UI.auto = { start: startAuto, startAuto, tick: autoTick, stop: () => {
 window.DG_UI._v4 = () => ({ route: UI.route, neg: G4.negState(), auto: G.S && G.S.v4.auto });
 window.DG_UI._stopRoutes = AUTO_STOP_ROUTE;
 window.DG_UI._cards = { sponsorCard, legendRoleCard, meetingCard, gmCareerCard, compPitchModal, negTenseSync };
+function cardUrlCleanup() { setTimeout(() => { const w = document.getElementById('modalWrap'); if (w && !w.classList.contains('open')) revokeCardUrl(); }, 30); }
+document.addEventListener('click', (e) => { const t = e.target; if (t && t.closest && t.closest('#modal [data-act="close"]')) cardUrlCleanup(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cardUrlCleanup(); }, true);
 
 const G5 = window.DG_V5;
 const V5D = window.DG_DATA_V5;
@@ -52012,7 +52095,7 @@ if (bm) return { icon: '🎤', title: '흥행 데이 기획 · R' + bm.r + ' ' +
 const sec = (() => { try { return G5.secretOffer(); } catch (e) { return null; } })();
 if (sec) return { icon: '🕵️', title: '비밀 역오퍼 — ' + sec.name, desc: '에이전트 비밀 제안 · 이적료 ' + eok5(sec.fee) + ' (원래 ' + eok5(sec.origFee) + ')', act: 'v5-secret', tag: '마감' };
 const q = (() => { try { return G4.interviewQueue(); } catch (e) { return []; } })();
-if (q && q.length) return { icon: '🤝', title: '선수 면담 ' + q.length + '건', desc: q.map(x => x.name + '(' + x.age + ')').join(' · '), act: 'tab', id: 'squad', tag: '면담' };
+if (q && q.length) return { icon: '🤝', title: '선수 면담 ' + q.length + '건', desc: q.map(x => x.name + '(' + x.age + ')').join(' · '), act: 'v4-iv-open', tag: '면담' };
 const rq = (() => { try { return G4.requestQueue(); } catch (e) { return []; } })();
 if (rq && rq.length) {
 const names = rq.map(x => x.name).filter(Boolean).join(' · ');
@@ -53671,7 +53754,7 @@ if (bm) return { icon: '🎤', title: '흥행 데이 기획 · R' + bm.r + ' ' +
 const sec = (() => { try { return G5.secretOffer(); } catch (e) { return null; } })();
 if (sec) return { icon: '🕵️', title: '비밀 역오퍼 — ' + sec.name, desc: '에이전트 비밀 제안 · 이적료 ' + eok5(sec.fee) + ' (원래 ' + eok5(sec.origFee) + ')', act: 'v5-secret', tag: '마감' };
 const q = (() => { try { return G4.interviewQueue(); } catch (e) { return []; } })();
-if (q && q.length) return { icon: '🤝', title: '선수 면담 ' + q.length + '건', desc: q.map(x => x.name + '(' + x.age + ')').join(' · '), act: 'tab', id: 'squad', tag: '면담' };
+if (q && q.length) return { icon: '🤝', title: '선수 면담 ' + q.length + '건', desc: q.map(x => x.name + '(' + x.age + ')').join(' · '), act: 'v4-iv-open', tag: '면담' };
 const rq = (() => { try { return G4.requestQueue(); } catch (e) { return []; } })();
 if (rq && rq.length) {
 const names = rq.map(x => x.name).filter(Boolean).join(' · ');
@@ -67431,9 +67514,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.14';
+return '1.6.15';
 }
-const V150_UI = '1.6.14';
+const V150_UI = '1.6.15';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -68502,7 +68585,15 @@ if (!api) { toast('계보를 불러오지 못했습니다', true); return; }
 const coach = api.coachOf(coachName);
 if (!coach) { toast('은퇴 선수 명단에 없는 이름입니다', true); return; }
 const cands = api.protegees(coachName);
-const cur = cands.filter(function (c) { return c.current; })[0] || null;
+let cur = cands.filter(function (c) { return c.current; })[0] || null;
+if (!cur && api.activeLink) {
+const lk = api.activeLink(coachName);
+if (lk) {
+const pl = (window.DG_GAME && DG_GAME.byId) ? DG_GAME.byId(lk.playerId) : null;
+cur = pl ? { id: String(pl.id), name: pl.name, pos: pl.pos, age: pl.age, ovr: pl.ovr, pot: pl.pot, current: true }
+: { id: String(lk.playerId), name: lk.playerName, pos: lk.playerPos || '', age: lk.age, ovr: lk.ovrAfter, pot: lk.potAfter, current: true };
+}
+}
 const weak = api.weakOf(coach.pos);
 openSheet(`<div class="v152-sh"><b>${esc(coach.name)} 멘토 계승</b>
         <button type="button" class="x" data-act="close" aria-label="닫기">✕</button></div>
@@ -68514,9 +68605,30 @@ return `<button type="button" class="v152-li" data-v152="do" data-coach="${esc(c
           <span class="ovr">${Math.round(v152Num(c.ovr))}<em>OVR</em></span>
           <span class="tx"><b>${esc(c.name)}</b><span>${esc(c.pos)} · ${c.age}세 · 잠재 ${c.pot}${c.inXI ? ' · 주전' : ''}${c.youth ? ' · 유스' : ''} · ${esc(api.weakOf(c.pos))} +1</span></span>
           <span class="go">${c.current ? '현재 ✓' : '연결'}</span></button>`;
-}).join('') : '<div class="v152-empty">연결할 유망주가 없습니다 — 유스 콜업으로 인원을 채우세요.</div>'}</div>
+}).join('') : '<div class="v152-empty v152-noyouth">멘토로 연결할 23세 이하 유망주·콜업 유스가 없습니다 — 유스 콜업으로 인원을 채우세요.</div>'}</div>
       ${cur ? `<button type="button" class="v152-close" data-act="v152-release" data-id="${esc(coach.name)}">연결 해제</button>` : ''}
       <button type="button" class="v152-close" data-act="close">닫기</button>`);
+}
+
+function v152Refresh() {
+const box = v152Box();
+if (box && UI.v9 && UI.v9.hallSeg === 'lineage' && (UI.route === 'legends' || UI.route === 'career')) {
+const old = v152Q('[data-v152="lineage"]', box);
+if (old) {
+const tmp = document.createElement('div');
+tmp.innerHTML = v152LineageHTML();
+const nw = tmp.firstElementChild;
+if (nw) {
+old.parentNode.replaceChild(nw, old);
+const api = v152V();
+const L = api ? api.lineage() : { total: 0 };
+const seg = v152Q('[data-act="v9-hall-seg"][data-id="lineage"]', box);
+if (seg) seg.innerHTML = '계보<em>' + L.total + '</em>';
+return;
+}
+}
+}
+render();
 }
 
 window.addEventListener('click', function (e) {
@@ -68552,7 +68664,7 @@ const r = api ? api.appoint(el.getAttribute('data-coach') || '', el.getAttribute
 closeSheet();
 if (r && r.ok) toast('멘토 계승 — ' + r.player.name + ' · 잠재 +1 · ' + r.weak + ' +1');
 else toast((r && r.msg) || '연결할 수 없습니다', true);
-render();
+v152Refresh();
 return;
 }
 if (act === 'v152-release') {
@@ -68560,7 +68672,7 @@ const api = v152V();
 const r = api ? api.release(el.getAttribute('data-id') || '') : { ok: false };
 closeSheet();
 toast(r && r.ok ? '멘토 연결을 해제했습니다' : '해제할 연결이 없습니다', !(r && r.ok));
-render();
+v152Refresh();
 return;
 }
 }, true);
@@ -69440,7 +69552,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.14',
+version: (V165 && V165.VERSION) || '1.6.15',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -69448,7 +69560,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.6.14';
+const V1611_MARK = '1.6.15';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -80896,6 +81008,33 @@ return c2.toDataURL('image/png');
 });
 }
 
+function renderWithBlob(drawFn, o, texts, kind) {
+var lite = liteWanted(kind, o);
+return fontsReady(texts).then(function () {
+var c = makeCanvas();
+LITE_ACTIVE = lite;
+try { drawFn(c, o); } finally { LITE_ACTIVE = false; }
+return new Promise(function (res) {
+try {
+if (c.toBlob) c.toBlob(function (b) { var keep = c; res(b || null); }, 'image/png');
+else res(null);
+} catch (e) { res(null); }
+});
+});
+}
+function meetingTexts(o, A) {
+var texts = [o.clubName || CLUB, o.playerName || o.name || '', o.pos || '', o.quote || '',
+o.term || o.termText || '', o.wage || o.wageText || '', o.fee || o.feeText || '',
+o.toClub || '', o.newRole || '', o.summary || o.note || '', o.age || '',
+o.badge || '', o.department || '', o.stayCondition || '',
+A.title, A.cond, A.summary, A.foot,
+'단장 면담 합의 재계약 은퇴 이적 계약 주급 등번호 이적료 행선지 바이아웃 셀온 보너스'];
+if (o.number != null) texts.push(String(o.number));
+if (o.season != null) texts.push(String(o.season));
+(o.clauses || []).forEach(function (c) { texts.push(String(c)); });
+return texts;
+}
+
 var API = {
 version: VERSION,
 W: W, H: H,
@@ -81074,16 +81213,14 @@ renderPlayerMeeting: function (o) {
 o = o || {};
 var outcome = (MEETING_OUTCOMES.indexOf(o.outcome) >= 0) ? o.outcome : 'extend';
 var A = MEETING[outcome];
-var texts = [o.clubName || CLUB, o.playerName || o.name || '', o.pos || '', o.quote || '',
-o.term || o.termText || '', o.wage || o.wageText || '', o.fee || o.feeText || '',
-o.toClub || '', o.newRole || '', o.summary || o.note || '', o.age || '',
-o.badge || '', o.department || '', o.stayCondition || '',
-A.title, A.cond, A.summary, A.foot,
-'단장 면담 합의 재계약 은퇴 이적 계약 주급 등번호 이적료 행선지 바이아웃 셀온 보너스'];
-if (o.number != null) texts.push(String(o.number));
-if (o.season != null) texts.push(String(o.season));
-(o.clauses || []).forEach(function (c) { texts.push(String(c)); });
-return renderWith(drawPlayerMeeting, o, texts);
+return renderWith(drawPlayerMeeting, o, meetingTexts(o, A));
+},
+
+renderPlayerMeetingBlob: function (o) {
+o = o || {};
+var outcome = (MEETING_OUTCOMES.indexOf(o.outcome) >= 0) ? o.outcome : 'extend';
+var A = MEETING[outcome];
+return renderWithBlob(drawPlayerMeeting, o, meetingTexts(o, A));
 },
 
 renderNationalCallup: function (o) {
