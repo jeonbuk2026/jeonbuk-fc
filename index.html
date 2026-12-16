@@ -26840,6 +26840,7 @@ FOREIGN[nat].given.forEach(function (g) { if (!NATION_OF_GIVEN[g]) NATION_OF_GIV
 
 const reserved = Object.create(null);
 const LEDGER_CAP = 4000;
+let ensuring = false;
 let issuedCache = { key: '', set: null };
 function N() {
 const s = S();
@@ -26876,7 +26877,7 @@ r.n = (r.n || 0) + 1;
 issuedCache = { key: r.issued.length + ':' + r.n, set: set };
 if (usedCache.set) usedCache.set[n] = 1;
 try { DG_NAMES_STAT(n); } catch (e) { }
-if ((r.n || 0) > LEDGER_CAP && !r.capStuck) {
+if ((r.n || 0) > LEDGER_CAP && !r.capStuck && !ensuring) {
 try { pruneCap(); } catch (e) { }
 }
 }
@@ -26931,7 +26932,47 @@ try {
 const h2 = (s.v9 && s.v9.trade && s.v9.trade.in && s.v9.trade.in.history) || [];
 h2.forEach(function (e) { if (e) { add(e.out); add(e.in); } });
 } catch (e) { }
+try {
+const ln = (s.v6 && s.v6.loans) || [];
+ln.forEach(function (r) { if (r) add(r.name); });
+} catch (e) { }
+try {
+const ex = (s.v9 && s.v9.overseas && s.v9.overseas.exported) || [];
+ex.forEach(function (r) { if (r) add(r.name); });
+((s.v9 && s.v9.overseas && s.v9.overseas.returnLog) || []).forEach(function (r) { if (r) add(r.name); });
+} catch (e) { }
+try {
+((s.v8 && s.v8.youthList) || []).forEach(function (c) { if (c) add(c.name); });
+const v8b = s.v8b || {};
+['pool', 'youth', 'prospects'].forEach(function (k) { (v8b[k] || []).forEach(function (c) { if (c && c.name) add(c.name); }); });
+((s.v9 && s.v9.youth && s.v9.youth.pool) || []).forEach(function (c) { if (c && c.name) add(c.name); });
+} catch (e) { }
 return keep;
+}
+function ensureAlive(s0) {
+const s = s0 || S();
+const r = N();
+if (!s || !r) return { ok: false };
+if (ensuring) return { ok: true, skipped: true };
+ensuring = true;
+let added = 0;
+try {
+const keep = keepAliveNames(s);
+const set = issuedSet();
+Object.keys(keep).forEach(function (n) {
+if (!n || /\s?\d{1,4}$/.test(n)) return;
+if (set[n]) return;
+register(n);
+added += 1;
+});
+} catch (e) { } finally { ensuring = false; }
+let cap = null;
+try { cap = pruneCap(); } catch (e) { cap = null; }
+const keepNow = keepAliveNames(s);
+const set2 = issuedSet();
+const missing = Object.keys(keepNow).filter(function (n) { return n && !set2[n]; });
+return { ok: true, added: added, cap: cap, keep: Object.keys(keepNow).length, missing: missing.length,
+missingNames: missing.slice(0, 5) };
 }
 function pruneCap(opts) {
 const s = S(), r = N();
@@ -27368,6 +27409,7 @@ scan: scan, poolSize: poolSize, audit: audit,
 registry: registry, issuedCount: issuedCount, isIssued: isIssued,
 register: register, migrate: migrate, clubSeedNames: clubSeedNames,
 pruneCap: pruneCap, keepAliveNames: keepAliveNames, LEDGER_CAP: LEDGER_CAP,
+ensureAlive: ensureAlive,
 _resetCaches: resetCaches,
 };
 })();
@@ -28909,7 +28951,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.15', state, boot, install,
+VERSION, DISPLAY: '1.6.16', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -35851,11 +35893,12 @@ return { year: y, name: tpName, how: (goals >= bar ? '리그 득점왕 ' : '팀 
 }
 return null;
 }
-function youthBallBackfill(s0) {
+function youthBallBackfill(s0, yearOnly) {
 const s = s0 || S();
 if (!s) return null;
+const only = num(yearOnly) || 0;
 const arc = (s.seasonArchive || []).slice()
-.filter(function (r) { return r && num(r.year); })
+.filter(function (r) { return r && num(r.year) && (!only || num(r.year) === only); })
 .sort(function (a, b) { return num(b.year) - num(a.year); });
 for (let i = 0; i < arc.length; i++) {
 const r = arc[i];
@@ -36041,9 +36084,26 @@ cur = acleCount(s);
 note = 'ACLE 통산 ' + cur + '회';
 } else if (g.kind === 'goldball') {
 const yb = v && v.youthBall;
+const done0 = !!(v && v.goals && v.goals[g.id] && num(v.goals[g.id].doneYear));
+if (done0) {
+const rec = v.goals[g.id] || {};
+const dy = num(rec.doneYear);
+const frozen = rec.award && rec.award.name
+? (num(rec.award.year) || dy) + ' ' + rec.award.name + ' · ' + (rec.award.how || '시즌 MVP')
+: (rec.note || '');
+let line = frozen;
+if (!line) {
+const b = (function () { try { return youthBallBackfill(s, dy); } catch (e) { return null; } })();
+line = b ? (num(b.year) + ' ' + b.name + ' · ' + (b.how || '시즌 MVP')) : (dy + ' 달성');
+}
+cur = 1;
+note = line;
+if (num(rec.doneYear) && num(rec.doneYear) > w.to) note += ' (기한 이후 달성)';
+} else {
 const inWin = !!(yb && num(yb.year) >= w.from && num(yb.year) <= w.to);
 cur = inWin ? 1 : 0;
 note = inWin ? (num(yb.year) + ' ' + yb.name + ' · ' + (yb.how || 'MVP')) : '유스 출신 MVP·득점왕 없음';
+}
 } else if (g.kind === 'fortress') {
 const f = (v && v.fortress) || {};
 const by = f.bestYear != null ? num(f.bestYear) : null;
@@ -36138,6 +36198,17 @@ goals(s).forEach(function (p) {
 if (p.done || !p.reached) return;
 const late = num(s.year) > p.to;
 v.goals[p.id] = { doneYear: num(s.year), late: late };
+if (p.kind === 'goldball') {
+const yb = v.youthBall || null;
+const dy = num(s.year);
+const inWin = !!(yb && num(yb.year));
+v.goals[p.id].award = inWin
+? { year: num(yb.year), name: yb.name, how: yb.how || '시즌 MVP' }
+: { year: dy, name: '', how: '' };
+v.goals[p.id].note = inWin
+? (num(yb.year) + ' ' + yb.name + ' · ' + (yb.how || '시즌 MVP'))
+: (p.note || '');
+}
 out.push({ id: p.id, title: p.title, late: late });
 if (!quiet) {
 try {
@@ -40303,6 +40374,8 @@ if (m && Array.isArray(m.log) && m.log.length > 40) m.log.length = 40;
 if (s.v9 && Array.isArray(s.v9.log) && s.v9.log.length > 40) s.v9.log.length = 40;
 } catch (e) { }
 
+try { if (window.DG_V1613 && DG_V1613.diet) DG_V1613.diet(s); } catch (e) { }
+
 const after = measure ? bytesOf(s) : 0;
 if (v) v.cap = { at: Date.now(), year: y, before: before, after: after, saved: measure ? Math.max(0, before - after) : 0 };
 return { ok: true, before: before, after: after, saved: measure ? Math.max(0, before - after) : 0 };
@@ -42598,12 +42671,13 @@ const KEY_POS = {
 '마테우스 프리조': 'AM', '마테우스 바비': 'ST', '이재원': 'CM', '정민기': 'GK',
 '세징야': 'AM', '마테우스 세라핌': 'ST', '고재현': 'RW', '박세진': 'CM',
 '존 아일데일': 'ST', '아드리엘 바 루아': 'RW', '두현석': 'RB', '신창무': 'CM',
-'이상헌': 'ST', '홍윤상': 'AM', '안준수': 'GK', '허율': 'FW',
-'장호익': 'RB', '김찬': 'ST', '가브리엘': 'AM', '빌레로': 'ST', '이준상': 'MF', '홍창범': 'MF',
-'박세직': 'ST', '김민호': 'DF', '김도혁': 'MF', '루안': 'ST', '이찬욱': 'MF', '윤일록': 'MF',
-'조진혁': 'DF', '발디비아': 'AM', '호난': 'ST', '정지용': 'MF', '장현수': 'DF', '연제민': 'MF',
-'김인성': 'FW', '라마스': 'ST', '툰가라': 'AM', '일류첸코': 'ST', '제갈재민': 'FW',
-'파주': 'ST', '성호영': 'ST', '윤석영': 'DF', '조주영': 'MF', '김선민': 'MF',
+'이상헌': 'ST', '홍윤상': 'AM', '안준수': 'GK',
+'장호익': 'RB', '김찬': 'ST', '가브리엘': 'AM', '빌레로': 'ST', '이준상': 'CM', '홍창범': 'CM',
+'박세직': 'ST', '김민호': 'CB', '김도혁': 'DM', '루안': 'ST', '이찬욱': 'CM', '윤일록': 'LW',
+'조진혁': 'CB', '발디비아': 'AM', '호난': 'ST', '정지용': 'CM', '장현수': 'CB', '연제민': 'DM',
+'김인성': 'LW', '라마스': 'ST', '툰가라': 'AM', '일류첸코': 'ST', '제갈재민': 'ST',
+'파주': 'ST', '성호영': 'ST', '윤석영': 'LB', '조주영': 'CM', '김선민': 'CM',
+'허율': 'ST',
 '구스타보': 'ST'
 };
 const EXTRA_CLUBS = [
@@ -42637,12 +42711,16 @@ const KEY_NAT = {
 const POS_GROUP = { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', LW: 'FW', RW: 'FW', ST: 'FW',
 DF: 'DF', MF: 'MF', FW: 'FW' };
 function groupOf(pos) { return POS_GROUP[pos] || (D() && D().POS_GROUP && D().POS_GROUP[pos]) || 'MF'; }
+const DETAIL_POS = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', DM: 'DM', CM: 'CM', AM: 'AM', LW: 'LW', RW: 'RW', ST: 'ST' };
 function detailFree(pos) {
 if (!pos) return 'CM';
-if (POS_GROUP[pos]) return pos;
-if (pos === 'DF') return 'CB';
-if (pos === 'MF') return 'CM';
-if (pos === 'FW') return 'ST';
+const p = String(pos).trim().toUpperCase();
+if (DETAIL_POS[p]) return DETAIL_POS[p];
+if (p === 'DF') return 'CB';
+if (p === 'MF') return 'CM';
+if (p === 'FW') return 'ST';
+if (p === 'GK' || p === 'GOALKEEPER') return 'GK';
+if (POS_GROUP[p]) return DETAIL_POS[String(POS_GROUP[p]) === p ? 'CM' : String(POS_GROUP[p])] || 'CM';
 return 'CM';
 }
 function posOf(name) {
@@ -42805,7 +42883,7 @@ try {
 const v3 = (window.DG_DATA_V3 || {}).POOL || [];
 base = v3.filter(function (t) { return t && t.name === name; })[0] || null;
 } catch (e) { }
-const pos = (base && base.pos) || posOf(name) || (c.keyPos || 'ST');
+const pos = detailFree((base && base.pos) || posOf(name) || (c.keyPos || 'ST'));
 const ovr = (base && base.ovr) || clamp(Math.round((num(c.str) || 70) + 2), 62, 84);
 const age = (base && base.age) || 27;
 return {
@@ -43614,7 +43692,10 @@ const s = S();
 if (s) {
 normalizePool((window.DG_DATA_V6 || {}).POOL || []);
 balanceRosters(s, { total: 350 });
-try { if (NAMES() && NAMES().pruneCap) NAMES().pruneCap(); } catch (e) { }
+try {
+if (NAMES() && NAMES().ensureAlive) NAMES().ensureAlive(s);
+else if (NAMES() && NAMES().pruneCap) NAMES().pruneCap();
+} catch (e) { }
 try { if (window.DG_V8 && DG_V8.youthPool) DG_V8.youthPool(); } catch (e) { }
 try { s.__v162Last = { total: s.window.targets.length, at: Date.now() }; } catch (e) { }
 }
@@ -44452,7 +44533,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.15';
+const VERSION = '1.6.16';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -45398,7 +45479,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.6.15';
+const VERSION = '1.6.16';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -45568,11 +45649,7 @@ return true;
 
 function install() {
 const g = G();
-const afterLoad = function () { try { diet(); } catch (e) { } };
 if (g) {
-wrapAfter(g, 'load', '_v1613', function (r) { if (r) afterLoad(); });
-wrapAfter(g, 'adoptState', '_v1613', afterLoad);
-wrapAfter(g, 'nextSeason', '_v1613', function (r) { if (r && r.ok !== false) afterLoad(); });
 ['finishMatch', 'simulateOthers', 'applyHalftime', 'simHalf', 'startMatch'].forEach(function (n) {
 wrapBatch(g, n, '_v1613b');
 });
@@ -45580,11 +45657,29 @@ wrapBatch(g, n, '_v1613b');
 try { wrapBatch(window.DG_V5, 'endRound', '_v1613b'); } catch (e) { }
 try { wrapBatch(window.DG_GM4, 'playOneRound', '_v1613b'); } catch (e) { }
 try { wrapBatch(window.DG_GM4, 'afterRoundV4', '_v1613b'); } catch (e) { }
+const wrapped = !!(g && g.load && g.load._v1613 && g.adoptState && g.adoptState._v1613
+&& g.nextSeason && g.nextSeason._v1613);
+if (wrapped) return true;
+const afterLoad = function () {
+try { diet(); } catch (e) { }
+try { if (window.DG_NAMES && DG_NAMES.ensureAlive) DG_NAMES.ensureAlive(); } catch (e) { }
+};
+if (g) {
+wrapAfter(g, 'load', '_v1613', function (r) { if (r) afterLoad(); });
+wrapAfter(g, 'adoptState', '_v1613', afterLoad);
+wrapAfter(g, 'nextSeason', '_v1613', function (r) { if (r && r.ok !== false) afterLoad(); });
+}
 return true;
 }
 let booted = false;
+function ensure() {
+try { install(); } catch (e) { }
+const g = G();
+const on = function (n) { try { return !!(g && typeof g[n] === 'function' && g[n]._v1613); } catch (e) { return false; } };
+return { ok: on('load') && on('adoptState') && on('nextSeason'),
+load: on('load'), adoptState: on('adoptState'), nextSeason: on('nextSeason') };
+}
 function boot() {
-if (booted) return;
 booted = true;
 try { install(); } catch (e) { }
 }
@@ -45595,8 +45690,15 @@ document.addEventListener('DOMContentLoaded', boot, { once: true });
 window.addEventListener('DOMContentLoaded', boot, { once: true });
 window.addEventListener('load', boot, { once: true });
 }
+try {
+window.addEventListener('load', function () {
+[0, 400, 2000].forEach(function (ms) {
+setTimeout(function () { try { if (!ensure().ok) install(); } catch (e) { } }, ms);
+});
+});
+} catch (e) { }
 
-window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, boot: boot };
+window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, boot: boot, ensure: ensure };
 })();
 
 /* ===== ui.js + ui_v04_block.js + ui_v05_block.js + ui_v06_block.js + ui_v07_block.js + ui_v08_block.js + ui_v082_block.js + ui_v083_block.js + ui_v084_block.js + ui_v09_block.js + ui_v09_trade.js + ui_v09_overseas.js + ui_v09_military.js + ui_v09_locker.js + ui_v09_manager.js + ui_v0997.js + ui_v101.js + ui_v105.js + ui_v106.js + ui_v110.js + ui_v112.js + ui_v120.js + ui_v130.js + ui_v131.js + ui_v1311.js + ui_v1312.js + ui_v150.js + ui_v152.js + ui_v157.js + ui_v162.js + ui_v164.js + ui_v165.js + ui_v1611.js ===== */
@@ -47001,20 +47103,30 @@ window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, 
 
   function showYouthModal() {
     const y = G.S.events.youth;
+    /* v1.6.16 — 스쿼드 정원(30명)이 이미 꽉 찬 정상 상태에서는 '즉시 콜업' 버튼을 내지 않는다.
+       ① 콜업을 눌러도 resolveYouth 가 정원 초과로 거절해 카드가 같은 말을 반복하며 시즌 내내 남았고
+       (로직 시뮬 4회차 Minor 2 — 36라운드 잔존) ② '유스 유지'만 보이면 한 번에 자연스럽게 닫힌다.
+       정원에 여유가 있을 때의 화면·동작은 그대로다. */
+    const cap = Number(G.SQUAD_CAP_HARD) || 30;
+    const live = (G.S.players || []).filter(p => p && !p.retired).length;
+    const full = live >= cap;
     openModal(`
       <div class="eyebrow">YOUTH · BREAKTHROUGH</div>
       <h2 style="margin-top:4px">유스 ${esc(y.name)}, 잠재력 폭발</h2>
-      <div class="sub">${y.age}세 · ${y.pos} · U-18. 잠재력 ${y.pot}. 지금 1군에 올릴 수 있습니다.</div>
+      <div class="sub">${y.age}세 · ${y.pos} · U-18. 잠재력 ${y.pot}. ${full ? '지금은 1군 정원이 가득 찼습니다.' : '지금 1군에 올릴 수 있습니다.'}</div>
       <div class="card dark" style="margin-top:10px">
         <div class="rowflex"><div class="num-badge" style="width:44px;height:44px;font-size:14px">${y.ovr}</div>
           <div><div style="font-weight:850">${esc(y.name)}</div><div class="tiny">OVR ${y.ovr} · 잠재 ${y.pot} · 주급 ${wage(y.wage)}</div></div>
           <div class="pill gold" style="margin-left:auto">유스</div></div>
         <div class="divider"></div>
-        <div class="tiny">조기 콜업 시 OVR이 즉시 오르고 라커룸·팬심이 올라갑니다. 대신 주급 상한에 포함됩니다.</div>
+        <div class="tiny">${full
+          ? '선수단 ' + live + '/' + cap + '명 — 방출·매각으로 자리가 나면 다음 유스 기회에 올릴 수 있습니다. 지금은 기존 유스 육성에 집중합니다.'
+          : '조기 콜업 시 OVR이 즉시 오르고 라커룸·팬심이 올라갑니다. 대신 주급 상한에 포함됩니다.'}</div>
       </div>
       <div class="btn-row">
-        <button class="btn ghost" data-act="youth-keep">유스 유지</button>
-        <button class="btn" data-act="youth-call">즉시 콜업</button>
+        ${full
+          ? '<button class="btn" data-act="youth-keep">기존 유스 집중 육성</button>'
+          : '<button class="btn ghost" data-act="youth-keep">유스 유지</button><button class="btn" data-act="youth-call">즉시 콜업</button>'}
       </div>`);
   }
 
@@ -67514,9 +67626,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.15';
+return '1.6.16';
 }
-const V150_UI = '1.6.15';
+const V150_UI = '1.6.16';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -69552,7 +69664,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.15',
+version: (V165 && V165.VERSION) || '1.6.16',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -69560,7 +69672,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.6.15';
+const V1611_MARK = '1.6.16';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
