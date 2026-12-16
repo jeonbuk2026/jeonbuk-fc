@@ -12188,79 +12188,192 @@ responded: false, stage: null, counter: null, hijack: false, agreedFee: null
 return clone(D.TARGETS).map(inflate).concat(clone(D.SUMMER_TARGETS).map(t => Object.assign(inflate(t), { summerOnly: true })));
 }
 
+let dgBatchDepth = 0;
 const saveQ = (function () {
 const pending = Object.create(null);
-let scheduled = false, writes = 0, merged = 0, failed = 0, lastAt = 0;
-let burst = false, burstTimer = 0;
-function markBurst() {
-burst = true;
-try { clearTimeout(burstTimer); } catch (e) { }
-burstTimer = setTimeout(function () { burst = false; flush(); }, 80);
-}
+const lastFlushed = Object.create(null);
+let timer = 0, scheduled = false, writes = 0, merged = 0, failed = 0, lastAt = 0;
+let stateProvider = null, flushActive = false, flushStateDone = false, flushStateJson = '';
+const DEBOUNCE_MS = 180;
 function now() { try { return performance.now(); } catch (e) { return Date.now(); } }
-function flushKey(key) {
-const json = pending[key];
-delete pending[key];
+function serializeState() {
 try {
-if (localStorage.getItem(key) === json) { merged += 1; return; }
+if (stateProvider) return stateProvider() || '';
+const g = window.DG_GAME;
+return (g && g.S) ? JSON.stringify(g.S) : '';
+} catch (e) { return ''; }
+}
+function stateJson() {
+if (!flushActive) return serializeState();
+if (!flushStateDone) { flushStateJson = serializeState(); flushStateDone = true; }
+return flushStateJson;
+}
+function flushKey(key, json, isState) {
+try {
+if (lastFlushed[key] !== undefined && lastFlushed[key] === json) {
+merged += 1;
+if (isState) postState(key, json);
+return;
+}
 try { localStorage.setItem(key, json); }
 catch (err) {
 try {
 ['jeonbuk_manager_v02', 'jeonbuk_manager_v03'].forEach(function (k) {
-if (k !== key) localStorage.removeItem(k);
+if (k !== key) { localStorage.removeItem(k); lastFlushed[k] = null; }
 });
 } catch (e2) { }
 localStorage.setItem(key, json);
 }
+lastFlushed[key] = json;
 writes += 1;
 failed = 0;
 lastAt = now();
+if (isState) postState(key, json);
 } catch (e) {
 failed = json.length;
 try { if (window.__dgSaveFail) window.__dgSaveFail(json.length); } catch (e3) { }
 }
 }
+function postState(key, json) {
+try {
+if (key !== (window.DG_SAVE_KEY_PRIMARY || 'jeonbuk_manager_v04')) return;
+if (window.__dgSavePosted) window.__dgSavePosted(key, json.length);
+} catch (e) { }
+}
 function flush() {
+if (window.__dgDeferSave) { schedule(); return 0; }
+if (timer) { try { clearTimeout(timer); } catch (e) { } timer = 0; }
 scheduled = false;
 const keys = Object.keys(pending);
-keys.forEach(flushKey);
+if (!keys.length) return 0;
+flushActive = true; flushStateDone = false; flushStateJson = '';
+try {
+keys.forEach(function (key) {
+const item = pending[key];
+delete pending[key];
+let json = '', isState = false;
+if (typeof item === 'string') json = item;
+else if (item && item.state) { isState = true; json = stateJson(); }
+else if (item && typeof item.fn === 'function') {
+try { json = item.fn(); } catch (e) { json = ''; }
+}
+if (typeof json === 'string' && json.length) flushKey(key, json, isState);
+});
+} finally {
+flushActive = false; flushStateDone = false; flushStateJson = '';
+}
 return keys.length;
 }
 function schedule() {
-if (scheduled) return;
 scheduled = true;
-try { requestAnimationFrame(function () { setTimeout(flush, 0); }); } catch (e) { setTimeout(flush, 0); }
+if (timer) { try { clearTimeout(timer); } catch (e) { } }
+timer = setTimeout(function () {
+timer = 0;
+if (typeof requestAnimationFrame === 'function') {
+try { requestAnimationFrame(function () { setTimeout(flush, 0); }); return; } catch (e) { }
+}
+setTimeout(flush, 0);
+}, DEBOUNCE_MS);
 }
 function put(key, json) {
 if (!key || typeof json !== 'string') return false;
-if (pending[key] === json) { merged += 1; return false; }
+if (pending[key] === json) { schedule(); return false; }
 pending[key] = json;
-if (burst || scheduled) { schedule(); return 2; }
-flushKey(key);
-return failed ? -1 : 1;
+schedule();
+return 2;
 }
+function putBuilder(key, fn) {
+if (!key || typeof fn !== 'function') return false;
+pending[key] = { fn: fn };
+schedule();
+return 2;
+}
+function markState(key) {
+if (!key) return false;
+pending[key] = { state: true };
+schedule();
+return 2;
+}
+function setStateProvider(fn) { stateProvider = (typeof fn === 'function') ? fn : null; }
+function seed(key, json) { if (key && typeof json === 'string') lastFlushed[key] = json; }
+function forget(key) { if (key) delete lastFlushed[key]; }
 function drop() { Object.keys(pending).forEach(function (k) { delete pending[k]; }); }
 function dropKey(key) { if (key && pending[key] !== undefined) delete pending[key]; }
+function pendingKey(key) { return !!key && pending[key] !== undefined; }
 function stats() { return { writes: writes, merged: merged, failed: failed, pending: Object.keys(pending).length }; }
+function emergency() {
 try {
-window.addEventListener('pagehide', flush);
-document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
-['pointerdown', 'click', 'keydown'].forEach(function (ev) {
-window.addEventListener(ev, markBurst, true);
-});
+if (window.__dgDeferSave) {
+window.__dgDeferSave = false;
+dgBatchDepth = 0;
+}
+if (window.__dgSaveDirty) {
+window.__dgSaveDirty = false;
+const g = window.DG_GAME;
+if (g && typeof g.save === 'function') g.save();
+else if (window.DG_GM && window.DG_GM.save) window.DG_GM.save();
+}
 } catch (e) { }
-return { put: put, flush: flush, drop: drop, dropKey: dropKey, stats: stats,
+return flush();
+}
+try {
+window.addEventListener('pagehide', emergency);
+document.addEventListener('visibilitychange', function () { if (document.hidden) emergency(); });
+} catch (e) { }
+return { put: put, putBuilder: putBuilder, markState: markState, setStateProvider: setStateProvider,
+stateJson: stateJson, seed: seed, forget: forget, pendingKey: pendingKey,
+flush: flush, emergency: emergency, drop: drop, dropKey: dropKey, stats: stats,
 failed: function () { return failed; } };
 })();
 try { window.DG_SAVEQ = saveQ; } catch (e) { }
+function dgBatchBegin() {
+dgBatchDepth += 1;
+try { window.__dgDeferSave = true; if (dgBatchDepth === 1) window.__dgSaveDirty = false; } catch (e) { }
+return dgBatchDepth;
+}
+function dgBatchEnd(opts, noSave) {
+if (dgBatchDepth <= 0) return 0;
+dgBatchDepth -= 1;
+if (dgBatchDepth > 0) return dgBatchDepth;
+try { window.__dgDeferSave = false; } catch (e) { }
+const dirty = !!(window.__dgSaveDirty);
+try { window.__dgSaveDirty = false; } catch (e) { }
+if (dirty && noSave !== true) {
+try {
+const g = window.DG_GAME;
+if (g && typeof g.save === 'function') g.save();
+else if (window.DG_GM && window.DG_GM.save) window.DG_GM.save();
+} catch (e) { }
+if (opts && opts.flush) { try { saveQ.flush(); } catch (e) { } }
+}
+return 0;
+}
+function dgBatch(fn, opts) {
+if (typeof fn !== 'function') return undefined;
+dgBatchBegin();
+try { return fn(); }
+finally { dgBatchEnd(opts); }
+}
+try {
+window.DG_BATCH = { begin: dgBatchBegin, end: dgBatchEnd, run: dgBatch, active: function () { return dgBatchDepth > 0; } };
+window.__dgBatchBegin = dgBatchBegin;
+window.__dgBatchEnd = dgBatchEnd;
+} catch (e) { }
 let saveLastJson = '', saveWrites = 0;
 const SAVE_KEY_LEGACY = 'jeonbuk_fc_save_v2';
 function save(force) {
 try {
 if (!S) return;
+if (window.__dgDeferSave) { window.__dgSaveDirty = true; return; }
+const primary = (typeof window !== 'undefined' && window.DG_SAVE_KEY_PRIMARY) || SAVE_KEY;
+if (window.DG_SAVEQ && window.DG_SAVEQ.markState) {
+window.DG_SAVEQ.markState(primary);
+if (!(typeof window !== 'undefined' && window.DG_SAVE_KEY_PRIMARY)) window.DG_SAVEQ.markState(SAVE_KEY_LEGACY);
+if (force) window.DG_SAVEQ.flush();
+return;
+}
 const json = JSON.stringify(S);
 saveLastJson = json;
-const primary = (typeof window !== 'undefined' && window.DG_SAVE_KEY_PRIMARY) || SAVE_KEY;
 saveQ.put(primary, json);
 if (!(typeof window !== 'undefined' && window.DG_SAVE_KEY_PRIMARY)) saveQ.put(SAVE_KEY_LEGACY, json);
 if (force) saveQ.flush();
@@ -13990,6 +14103,13 @@ function save() {
 const S = s();
 if (!S) return;
 try {
+if (window.__dgDeferSave) { window.__dgSaveDirty = true; return; }
+if (window.DG_SAVEQ && window.DG_SAVEQ.markState) {
+const primary = window.DG_SAVE_KEY_PRIMARY || SAVE;
+window.DG_SAVEQ.markState(primary);
+if (!window.DG_SAVE_KEY_PRIMARY) window.DG_SAVEQ.markState('jeonbuk_manager_v02');
+return;
+}
 const json = JSON.stringify(S);
 if (json === gmSaveLast) return;
 gmSaveLast = json;
@@ -17830,6 +17950,7 @@ const rec = { round: r, year: s.year, name: p.name, pos: p.pos, team, boost: Mat
 v.natTeam.log.unshift(rec);
 out.push(rec);
 });
+if (v.natTeam.log.length > 100) v.natTeam.log = v.natTeam.log.slice(0, 100);
 try {
 if (window.DG_V9M && DG_V9M.onCallup) DG_V9M.onCallup(picked.map(x => x.p), r);
 } catch (e) { }
@@ -18301,36 +18422,52 @@ try { if (window.DG_V1312 && DG_V1312.saveFail) DG_V1312.saveFail(bytes || 0); }
 function saveOkNote(bytes) {
 try { if (window.DG_V1312 && DG_V1312.saveOk) DG_V1312.saveOk(bytes || 0); } catch (e) { }
 }
-function saveV4(force) {
+function serializeV4() {
 const s = S();
-if (!s) return;
+if (!s) return '';
 let json = '';
-try { json = JSON.stringify(s); } catch (e) { return; }
+try { json = JSON.stringify(s); } catch (e) { return ''; }
 if (json.length > SAVE_LIMIT) {
 try {
 if (window.DG_V120 && DG_V120.compact) DG_V120.compact();
 json = JSON.stringify(s);
 } catch (e) { }
 }
-try {
-if (window.DG_SAVEQ) {
-window.DG_SAVEQ.put(SAVE, json);
-if (force) window.DG_SAVEQ.flush();
-if (window.DG_SAVEQ.failed && window.DG_SAVEQ.failed()) { purgeLegacySaves(); return; }
-} else {
-localStorage.setItem(SAVE, json);
+return json;
 }
+function saveV4(force) {
+const s = S();
+if (!s) return;
+if (window.__dgDeferSave) { window.__dgSaveDirty = true; return; }
+try {
+if (window.DG_SAVEQ && window.DG_SAVEQ.markState) {
+window.DG_SAVEQ.setStateProvider(serializeV4);
+window.DG_SAVEQ.markState(SAVE);
+if (force) window.DG_SAVEQ.flush();
+if (force && window.DG_SAVEQ.failed && window.DG_SAVEQ.failed()) { purgeLegacySaves(); return; }
+return;
+}
+const json = serializeV4();
+if (!json) return;
+try { localStorage.setItem(SAVE, json); }
+catch (e2) { purgeLegacySaves(); localStorage.setItem(SAVE, json); }
+purgeLegacySaves();
+saveOkNote(json.length);
 } catch (e) {
+const json = serializeV4();
 purgeLegacySaves();
 try { localStorage.setItem(SAVE, json); } catch (_) { saveFailAlert(json.length); return; }
-}
 purgeLegacySaves();
 saveOkNote(json.length);
 }
+}
 try { window.__dgSaveFail = saveFailAlert; } catch (e) { }
+try { window.__dgSavePosted = function (key, bytes) { if (key !== SAVE) return; purgeLegacySaves(); saveOkNote(bytes || 0); }; } catch (e) { }
+try { if (window.DG_SAVEQ && window.DG_SAVEQ.setStateProvider) window.DG_SAVEQ.setStateProvider(serializeV4); } catch (e) { }
 function loadV4() {
 try {
 let raw = localStorage.getItem(SAVE);
+try { if (raw && window.DG_SAVEQ && window.DG_SAVEQ.seed) window.DG_SAVEQ.seed(SAVE, raw); } catch (e0) { }
 if (!raw) raw = localStorage.getItem('jeonbuk_manager_v03');
 if (!raw) return null;
 const s = JSON.parse(raw);
@@ -18357,6 +18494,10 @@ function resetV4() {
 try {
 localStorage.removeItem(SAVE);
 localStorage.removeItem('jeonbuk_manager_v03');
+if (window.DG_SAVEQ) {
+if (DG_SAVEQ.drop) DG_SAVEQ.drop();
+if (DG_SAVEQ.forget) DG_SAVEQ.forget(SAVE);
+}
 } catch (e) { }
 G.setState(null);
 }
@@ -28719,7 +28860,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.12', state, boot, install,
+VERSION, DISPLAY: '1.6.13', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -38181,28 +38322,56 @@ out.push({ slot: i, filled: !!box, meta: box ? box.meta : null, label: box && bo
 }
 return out;
 }
+let autoLastRound = '';
+function autoMetaJson(meta) {
+const q = function (v) {
+return '"' + String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+};
+const nums = ['year', 'round', 'rank', 'players', 'budget', 'wage'];
+const strs = ['stage', 'at', 'reason', 'label'];
+return '{' + nums.map(function (k) { return q(k) + ':' + (Number(meta[k]) || 0); }).join(',')
++ ',' + strs.map(function (k) { return q(k) + ':' + q(meta[k]); }).join(',') + '}';
+}
 function autoBackup(reason) {
 const s = S();
 if (!s) return { ok: false };
+const why = reason || '경기 직전';
+const stamp = (num(s.year) || '') + ':' + (((s.season && s.season.round) || 0) + 1);
+if (why === '경기 직전' && autoLastRound === stamp) return { ok: true, skipped: true };
 try { if (window.DG_V120 && DG_V120.compact) DG_V120.compact(); } catch (e) { }
 const meta = snapshotMeta(s);
-meta.reason = reason || '경기 직전';
+meta.reason = why;
 meta.label = (meta.year || '') + ' 시즌 R' + ((meta.round || 0) + 1) + ' 경기 직전';
+autoLastRound = stamp;
 let data = '';
 try { data = JSON.stringify(s); } catch (e) { return { ok: false, msg: '세이브를 만들지 못했습니다' }; }
+const boxJson = '{"meta":' + autoMetaJson(meta) + ',"data":' + data + '}';
+if (window.DG_SAVEQ && window.DG_SAVEQ.put) {
+window.DG_SAVEQ.put(AUTO_KEY, boxJson);
+return { ok: true, meta: meta, kb: Math.max(1, Math.round(data.length / 1024)), bytes: data.length };
+}
 const w = writeBox(AUTO_KEY, { meta: meta, data: data }, true);
 return w.ok ? { ok: true, meta: meta, kb: w.kb, bytes: data.length } : w;
 }
 function autoRead() { const box = readBox(AUTO_KEY); return box ? { meta: box.meta, filled: true } : { meta: null, filled: false }; }
 function restoreBox(box) {
 if (!box || !box.data) return { ok: false, msg: '복구할 저장이 없습니다' };
+let dataStr = '';
+try { dataStr = (typeof box.data === 'string') ? box.data : JSON.stringify(box.data); } catch (e) { return { ok: false, msg: '저장이 손상되었습니다' }; }
 let obj = null;
-try { obj = JSON.parse(box.data); } catch (e) { return { ok: false, msg: '저장이 손상되었습니다' }; }
+try { obj = JSON.parse(dataStr); } catch (e) { return { ok: false, msg: '저장이 손상되었습니다' }; }
 if (!obj || !Array.isArray(obj.players) || !obj.club || !obj.season) return { ok: false, msg: '세이브 형식이 아닙니다' };
 const keys = ['jeonbuk_manager_v04', 'jeonbuk_manager_v03', 'jeonbuk_manager_v02', 'jeonbuk_fc_save_v2'];
 let wrote = 0;
 try {
-keys.forEach(function (k) { try { localStorage.setItem(k, box.data); wrote++; } catch (e) { } });
+keys.forEach(function (k) { try { localStorage.setItem(k, dataStr); wrote++; } catch (e) { } });
+try {
+if (window.DG_SAVEQ) {
+if (DG_SAVEQ.drop) DG_SAVEQ.drop();
+if (DG_SAVEQ.seed) DG_SAVEQ.seed('jeonbuk_manager_v04', dataStr);
+}
+} catch (e) { }
 if (!wrote) throw new Error('quota');
 sessionStorage.setItem('dg_auto_resume', '1');
 } catch (e) {
@@ -42963,12 +43132,12 @@ const n = String(name).trim();
 if (!n) return;
 const numbered = /\s?\d{1,4}$/.test(n);
 if (st.drop.indexOf(n) < 0) st.drop.push(n);
-if (st.drop.length > 1500) st.drop = st.drop.slice(-1500);
+if (st.drop.length > 500) st.drop = st.drop.slice(-500);
 if (!numbered) try { if (NAMES() && NAMES().register) NAMES().register(n); } catch (e) { }
 if (numbered) return;
 try {
 if (!Array.isArray(st.recycle)) st.recycle = [];
-if (st.recycle.length < 600) {
+if (st.recycle.length < 250) {
 const row = (s.window.targets || []).filter(function (t) { return t && t.name === n; })[0];
 st.recycle.push({ n: n, nat: (row && row.nation) || 'KOR' });
 }
@@ -44144,7 +44313,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.12';
+const VERSION = '1.6.13';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -45084,6 +45253,211 @@ try { window.addEventListener('DOMContentLoaded', boot, { once: true }); } catch
 window.DG_V1612 = {
 VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: install, boot: boot
 };
+})();
+
+/* ===== v1613.js ===== */
+(function () {
+'use strict';
+
+const VERSION = '1.6.13';
+const CAPS = {
+trackSeasons: 3,       /* 현재 + 직전 2시즌 */
+natLogMax: 100,        /* 최근 2시즌 · 100건 */
+natLogYears: 2,
+retiredMax: 350,       /* 이적시장 리셋/로테이션 은퇴 이력 상한 */
+recycleMax: 250,
+dropMax: 500,
+oldMax: 400
+};
+
+function G() { try { return window.DG_GAME || null; } catch (e) { return null; } }
+function S() { const g = G(); try { return g ? g.S : null; } catch (e) { return null; } }
+function num(v, d) { const n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
+
+function dietTrack(s) {
+const v = s.v130;
+if (!v || !v.track || typeof v.track !== 'object') return 0;
+const y = num(s.year);
+if (!y) return 0;
+const keys = Object.keys(v.track);
+if (keys.length <= CAPS.trackSeasons) return 0;
+let removed = 0;
+const keepFrom = y - (CAPS.trackSeasons - 1);
+keys.forEach(function (k) {
+const ky = num(k, 0);
+if (ky && ky < keepFrom) { delete v.track[k]; removed += 1; }
+});
+const left = Object.keys(v.track);
+if (left.length > CAPS.trackSeasons) {
+left.sort(function (a, b) { return num(a) - num(b); });
+left.slice(0, left.length - CAPS.trackSeasons).forEach(function (k) { delete v.track[k]; removed += 1; });
+}
+return removed;
+}
+
+function dietNatLog(s) {
+const v = s.v4 && s.v4.natTeam;
+if (!v || !Array.isArray(v.log)) return 0;
+const y = num(s.year);
+const before = v.log.length;
+let arr = v.log.filter(function (r) {
+if (!r) return false;
+const ry = num(r.year, 0);
+if (ry && y && ry < y - (CAPS.natLogYears - 1)) return false;
+return true;
+});
+if (arr.length > CAPS.natLogMax) arr = arr.slice(0, CAPS.natLogMax);
+v.log = arr;
+return before - arr.length;
+}
+
+function dietLoans(s) {
+const v = s.v6;
+if (!v || !Array.isArray(v.loans)) return 0;
+const y = num(s.year);
+const before = v.loans.length;
+v.loans = v.loans.filter(function (l) {
+if (!l) return false;
+if (l.returned && num(l.year, 0) < y) return false;
+return true;
+});
+return before - v.loans.length;
+}
+
+function dietRetired(s) {
+const th = s.transferHistory;
+if (!th || !th.retired || typeof th.retired !== 'object') return 0;
+const reg = window.DG_NAMES;
+const keys = Object.keys(th.retired);
+if (!keys.length) return 0;
+const special = [], market = [];
+keys.forEach(function (n) {
+const r = th.retired[n];
+const from = String((r && r.from) || '');
+if (from === '이적시장 리셋' || from === '이적시장 로테이션') market.push(n);
+else special.push(n);
+});
+const keepMarket = Math.max(0, CAPS.retiredMax - special.length);
+if (market.length <= keepMarket) return 0;
+market.sort(function (a, b) {
+const ya = num(th.retired[a] && th.retired[a].year), yb = num(th.retired[b] && th.retired[b].year);
+return (yb - ya) || String(b).localeCompare(String(a));
+});
+const drop = market.slice(keepMarket);
+if (!Array.isArray(th.old)) th.old = [];
+const oldSet = Object.create(null);
+th.old.forEach(function (n) { if (n) oldSet[n] = 1; });
+drop.forEach(function (n) {
+try { if (reg && reg.register) reg.register(n); } catch (e) { }
+if (!oldSet[n]) { th.old.push(n); oldSet[n] = 1; }
+delete th.retired[n];
+});
+if (th.old.length > CAPS.oldMax) th.old = th.old.slice(-CAPS.oldMax);
+return drop.length;
+}
+
+function dietV162(s) {
+const v = s.v162;
+if (!v || typeof v !== 'object') return 0;
+let removed = 0;
+if (Array.isArray(v.recycle) && v.recycle.length > CAPS.recycleMax) {
+removed += v.recycle.length - CAPS.recycleMax;
+v.recycle = v.recycle.slice(-CAPS.recycleMax);
+}
+if (Array.isArray(v.drop) && v.drop.length > CAPS.dropMax) {
+const over = v.drop.slice(0, v.drop.length - CAPS.dropMax);
+v.drop = v.drop.slice(-CAPS.dropMax);
+removed += over.length;
+const pool = (window.DG_DATA_V6 && window.DG_DATA_V6.POOL) || [];
+const poolNames = Object.create(null);
+pool.forEach(function (r) { if (r && r.name) poolNames[r.name] = 1; });
+const th = s.transferHistory;
+if (th && typeof th === 'object') {
+if (!Array.isArray(th.old)) th.old = [];
+const oldSet = Object.create(null);
+th.old.forEach(function (n) { if (n) oldSet[n] = 1; });
+over.forEach(function (n) {
+if (n && poolNames[n] && !oldSet[n]) { th.old.push(n); oldSet[n] = 1; }
+});
+if (th.old.length > CAPS.oldMax) th.old = th.old.slice(-CAPS.oldMax);
+}
+}
+return removed;
+}
+
+function diet(s0) {
+const s = s0 || S();
+if (!s || typeof s !== 'object') return null;
+const out = { track: 0, natLog: 0, loans: 0, retired: 0, v162: 0 };
+try { out.track = dietTrack(s); } catch (e) { }
+try { out.natLog = dietNatLog(s); } catch (e) { }
+try { out.loans = dietLoans(s); } catch (e) { }
+try { out.retired = dietRetired(s); } catch (e) { }
+try { out.v162 = dietV162(s); } catch (e) { }
+return out;
+}
+
+function wrapBatch(obj, name, flag) {
+if (!obj || typeof obj[name] !== 'function' || obj[name][flag]) return false;
+const raw = obj[name];
+const w = function () {
+const B = window.DG_BATCH;
+if (!B || !B.run) return raw.apply(this, arguments);
+const self = this, args = arguments;
+return B.run(function () { return raw.apply(self, args); });
+};
+w[flag] = true;
+w.__raw = raw;
+try { Object.keys(raw).forEach(function (k) { if (k !== '__raw') w[k] = raw[k]; }); } catch (e) { }
+obj[name] = w;
+return true;
+}
+function wrapAfter(obj, name, flag, after) {
+if (!obj || typeof obj[name] !== 'function' || obj[name][flag]) return false;
+const raw = obj[name];
+const w = function () {
+const r = raw.apply(this, arguments);
+try { after(r); } catch (e) { }
+return r;
+};
+w[flag] = true;
+w.__raw = raw;
+try { Object.keys(raw).forEach(function (k) { if (k !== '__raw') w[k] = w[k] || raw[k]; }); } catch (e) { }
+obj[name] = w;
+return true;
+}
+
+function install() {
+const g = G();
+const afterLoad = function () { try { diet(); } catch (e) { } };
+if (g) {
+wrapAfter(g, 'load', '_v1613', function (r) { if (r) afterLoad(); });
+wrapAfter(g, 'adoptState', '_v1613', afterLoad);
+wrapAfter(g, 'nextSeason', '_v1613', function (r) { if (r && r.ok !== false) afterLoad(); });
+['finishMatch', 'simulateOthers', 'applyHalftime', 'simHalf', 'startMatch'].forEach(function (n) {
+wrapBatch(g, n, '_v1613b');
+});
+}
+try { wrapBatch(window.DG_V5, 'endRound', '_v1613b'); } catch (e) { }
+try { wrapBatch(window.DG_GM4, 'playOneRound', '_v1613b'); } catch (e) { }
+try { wrapBatch(window.DG_GM4, 'afterRoundV4', '_v1613b'); } catch (e) { }
+return true;
+}
+let booted = false;
+function boot() {
+if (booted) return;
+booted = true;
+try { install(); } catch (e) { }
+}
+try { install(); } catch (e) { }
+if (document.readyState === 'complete') boot();
+else {
+document.addEventListener('DOMContentLoaded', boot, { once: true });
+window.addEventListener('DOMContentLoaded', boot, { once: true });
+window.addEventListener('load', boot, { once: true });
+}
+
+window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, boot: boot };
 })();
 
 /* ===== ui.js + ui_v04_block.js + ui_v05_block.js + ui_v06_block.js + ui_v07_block.js + ui_v08_block.js + ui_v082_block.js + ui_v083_block.js + ui_v084_block.js + ui_v09_block.js + ui_v09_trade.js + ui_v09_overseas.js + ui_v09_military.js + ui_v09_locker.js + ui_v09_manager.js + ui_v0997.js + ui_v101.js + ui_v105.js + ui_v106.js + ui_v110.js + ui_v112.js + ui_v120.js + ui_v130.js + ui_v131.js + ui_v1311.js + ui_v1312.js + ui_v150.js + ui_v152.js + ui_v157.js + ui_v162.js + ui_v164.js + ui_v165.js + ui_v1611.js ===== */
@@ -46820,7 +47194,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
         render();
         break;
       case 'resume':
-        AU.unlock(); AU.sfx('click');
+        /* v1.6.13 — 오디오 컨텍스트 초기화(ensureCtx, 4× 136~190ms)는 첫 홈 화면 페인트 뒤로 미룬다 */
         if (G.load()) {
           const st = G.S.stage;
           UI.route = st === 'camp' ? 'camp' : st === 'carry' ? 'carry' : st === 'seasonend' ? 'seasonend' : 'office';
@@ -46836,6 +47210,11 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
           window.__DG_NO_AUTO_POP = 1;
           try { render(); } finally { window.__DG_NO_AUTO_POP = 0; }
           toast('이어서 진행합니다');
+          try {
+            const kickAudio = function () { try { AU.unlock(); AU.sfx('click'); } catch (e) { } };
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { setTimeout(kickAudio, 0); });
+            else setTimeout(kickAudio, 16);
+          } catch (e) { setTimeout(function () { try { AU.unlock(); AU.sfx('click'); } catch (e2) { } }, 16); }
         }
         break;
       case 'preset-pick':
@@ -47270,7 +47649,15 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
       render();
     }
     // unlock audio on the first pointer interaction anywhere
-    const unlock = () => { AU.unlock(); document.removeEventListener('pointerdown', unlock); };
+    /* v1.6.13 — 이어하기 클릭은 클릭 처리부가 첫 화면 페인트 뒤로 오디오 초기화를 미루므로
+       pointerdown 단계에서 먼저 ensureCtx 를 만들지 않는다. */
+    const unlock = (e) => {
+      try {
+        const t = e && e.target && e.target.closest ? e.target.closest('[data-act="resume"]') : null;
+        if (t) return;
+      } catch (err) { }
+      AU.unlock(); document.removeEventListener('pointerdown', unlock);
+    };
     document.addEventListener('pointerdown', unlock);
   }
 
@@ -53733,6 +54120,10 @@ return t;
 }
 
 function v6CloseMatch() {
+const B = window.DG_BATCH;
+return (B && B.run) ? B.run(v6CloseMatchRaw) : v6CloseMatchRaw();
+}
+function v6CloseMatchRaw() {
 const s = s5();
 const m = s.match;
 if (!m || m.done) return null;
@@ -53761,6 +54152,10 @@ catch (e) { setTimeout(later, 140); }
 }
 
 function v5Next() {
+const B = window.DG_BATCH;
+return (B && B.run) ? B.run(v5NextRaw) : v5NextRaw();
+}
+function v5NextRaw() {
 const s = s5();
 if (!s) return;
 if (v169KickBusy) return;          /* v1.6.9 — 시뮬이 도는 동안의 중복 클릭은 버린다 */
@@ -53779,6 +54174,11 @@ v5Kick();
 }
 
 function v5Fulltime() {
+const B = window.DG_BATCH;
+if (B && B.run) return B.run(v5FulltimeRaw);
+return v5FulltimeRaw();
+}
+function v5FulltimeRaw() {
 const s = s5();
 const m = s.match;
 if (!m) return;
@@ -56900,6 +57300,7 @@ text: v94Text(text || (fromP.name + ' → ' + toP.name))
 };
 }
 
+const V94_FRAME_MS = Math.round(1000 / 30) - 2;
 function v94Play(frame) {
 if (!frame || !V94_TRK.on) return null;
 v94StopAnim();
@@ -56907,10 +57308,16 @@ const base = Object.assign({}, frame, { flipHalf: (frame.flipHalf != null) ? !!f
 if (v94PitchIsActing()) { v94SetFrame(base); return base; }
 const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 v94SetFrame(Object.assign({}, base, { progress: 0.18 }));
+let lastDraw = 0;
 const step = () => {
 if (!V94_TRK.on) { V94_TRK.raf = 0; return; }
 const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 const k = Math.min(1, (now - t0) / 520);
+if (k < 1 && lastDraw && (now - lastDraw) < V94_FRAME_MS) {
+V94_TRK.raf = requestAnimationFrame(step);
+return;
+}
+lastDraw = now;
 v94SetFrame(Object.assign({}, base, { progress: 0.18 + 0.82 * k }));
 V94_TRK.raf = k < 1 ? requestAnimationFrame(step) : 0;
 };
@@ -56934,6 +57341,9 @@ if (!s) return;
 if (v169KickBusy) return;                 /* v1.6.9 — 시뮬이 도는 동안의 중복 클릭은 버린다 */
 if (!s.manager) { toast('감독을 먼저 선임하세요', true); return go('manager'); }
 if (s.stage === 'camp') return go('camp');
+const B = window.DG_BATCH;
+if (B && B.begin) B.begin();
+try {
 if (s.match && s.match.done) { s.match = null; G.save(); }
 try { if (typeof v5FillXI === 'function') v5FillXI(); } catch (e) { }
 G5.beginRound();
@@ -56946,9 +57356,14 @@ UI.v8.capSeen = '';
 UI.v8.live = { minute: 0, i: 0, events: [], line: '킥오프 — 전주성의 함성이 울립니다', last: null };
 try { go('match'); } catch (e) { }
 v169KickDefer(v8KickRun);
+} catch (e) {
+if (B && B.end) B.end();
+}
 }
 
 function v8KickRun() {
+const B = window.DG_BATCH;
+try {
 const s = v8s();
 v169KickBusy = false;
 if (!s || !s.match || s.match.done) return;
@@ -56967,6 +57382,9 @@ UI.v8.live = { minute: 0, i: 0, events, line: '킥오프 — 전주성의 함성
 if (!sameRoute) return;             /* 그사이 다른 화면으로 갔으면 끌고 오지 않는다 */
 try { go('match'); } catch (e) { }
 try { v8StartTicker(); } catch (e) { }
+} finally {
+if (B && B.end) B.end();
+}
 }
 
 function v95TickMs() {
@@ -59793,7 +60211,7 @@ const CH_ERAS = (CH && CH.eras) || [];
 const V1D = v9try(() => (window.DG_V1D && DG_V1D.state) ? DG_V1D.state() : null, null);
 const V1D_GS = (V1D && V1D.goals) || [];
 const V1D_DONE = V1D_GS.filter(g => g.done).length;
-const CH_ARC_F = v9try(() => DG_V1D.filteredArchive(), CH_ARC);
+const CH_ARC_F = (seg === 'chronicle') ? v9try(() => DG_V1D.filteredArchive(), CH_ARC) : [];
 const SEGS = [
 ['hall', '명예의 전당', mgrs.length + ply.length],
 ['legend', '레전드 풋프린팅', list.length + promos.length],
@@ -59835,7 +60253,7 @@ const pSlot = (p) => p
           <span class="y"><span>${p.inductedYear || p.year || ''} 헌액</span>${undoBtn(p)}</span></div>`
 : `<div class="v9h-slot"><span class="p">선수</span><b class="n em">비어 있음</b><span class="r">후보 풀에서 선택</span></div>`;
 
-const secHall = `<div data-vh="hall">
+const secHall = () => `<div data-vh="hall">
         ${undoBar}
         <div class="v9h-lab">감독 · ${capM}칸</div>
         <div class="v9h-slots">${mSlots.map(mSlot).join('')}</div>
@@ -59868,7 +60286,7 @@ const promoCard = (l) => `<div class="v9m-card">
         <span class="car">${esc(recLine(l))}</span>
         <button type="button" class="v9h-btn gold w" data-act="v9-hall-promote" data-from="legend" data-to="hall" data-id="${esc(l.key)}">명전 헌액</button>
       </div>`;
-const secLegend = `<div data-vh="legend">
+const secLegend = () => `<div data-vh="legend">
         <div class="v9m-cards">
           ${list.map(legCard).join('')}
           ${promos.map(promoCard).join('')}
@@ -59877,7 +60295,7 @@ const secLegend = `<div data-vh="legend">
         <div class="v9h-note">풋프린팅 카드를 누르면 선제 대우(영구결번·은퇴식·명전·보직)를 결정할 수 있습니다. 멘토 ${mentors}명.</div>
       </div>`;
 
-const secSmall = `<div data-vh="small" class="v9h-list">
+const secSmall = () => `<div data-vh="small" class="v9h-list">
         ${smalls.length ? smalls.slice(0, 8).map(x => `
           <div class="v9h-row">
             <span class="tx"><b>${esc(x.name)}<i>${esc(x.pos || '')}</i></b>
@@ -59891,7 +60309,7 @@ const secSmall = `<div data-vh="small" class="v9h-list">
         ${smalls.length > 8 ? `<div class="v9h-note">최근 8명 표시 · 전체 ${smalls.length}명 보존</div>` : ''}
       </div>`;
 
-const secRoom = `${now ? `<div class="v9h-now"><span>재임 중</span><b>${esc(now.name)}</b><i>${now.record ? esc(recLine(Object.assign({ kind: 'manager' }, now.record))) : ''}</i></div>` : ''}
+const secRoom = () => `${now ? `<div class="v9h-now"><span>재임 중</span><b>${esc(now.name)}</b><i>${now.record ? esc(recLine(Object.assign({ kind: 'manager' }, now.record))) : ''}</i></div>` : ''}
       ${undoBar}
       <div data-vh="room" class="v9h-list">
         ${room.length ? room.map(x => {
@@ -59912,7 +60330,7 @@ return `<div class="v9h-row">
 : `<div class="v9h-empty">아직 퇴임한 감독이 없습니다 — 경질·상호 합의·계약 만료 때 개인 재임 기록이 여기에 남습니다.</div>`}
       </div>`;
 
-const secPool = `<div data-vh="cand" class="v9h-list" id="v9HallPool">
+const secPool = () => `<div data-vh="cand" class="v9h-list" id="v9HallPool">
         ${cands.length ? cands.slice(0, shown).map(c => {
 const kind = c.kind === 'manager' ? '감독' : c.kind === 'legend' ? '레전드' : '은퇴';
 return `<div class="v9h-row">
@@ -59959,7 +60377,7 @@ const evRow = (e) => `<div class="v9c-ev${e.source === 'auto' ? ' auto' : ''}">
         <span class="tx"><b>${esc(e.title || '')}</b><span>${esc(e.text || '')}</span></span>
         <em>${esc(e.tag || '')}</em>
       </div>`;
-const secChronicle = `<div data-vc="room">
+const secChronicle = () => `<div data-vc="room">
         <div class="v9c-lab">시즌 기록실 · ${CH_ARC.length}시즌<em>${(CH_SUM && CH_ARC.length) ? (CH_SUM.first + '-' + CH_SUM.last) : '2026-'}</em></div>
         ${(CH_SUM && CH_ARC.length) ? `<div class="v9c-sumline">기록실 ${CH_SUM.seasons}시즌 · 최고 ${CH_ARC.reduce((a, r) => Math.min(a, Number(r.rank) || 99), 99)}위 · 최다 승점 ${CH_ARC.reduce((a, r) => Math.max(a, Number(r.pts) || 0), 0)}점 · 리그 우승 ${CH_SUM.titles}회${CH_SUM.promoted ? ' · 승격 ' + CH_SUM.promoted : ''}${CH_SUM.relegated ? ' · 강등 ' + CH_SUM.relegated : ''}</div>` : ''}
         ${v9try(() => DG_V1D.filterBar(), '')}
@@ -60017,7 +60435,7 @@ return `<div class="screen v9">
           ${label}<em>${id === 'pool' && pending ? '결재 ' + pending : n}</em></button>`).join('')}
       </div>
 
-      ${seg === 'hall' ? secHall : seg === 'legend' ? secLegend : seg === 'small' ? secSmall : seg === 'room' ? secRoom : seg === 'pool' ? secPool : seg === 'dynasty' ? v9try(() => DG_V1D.render(), '') : secChronicle}
+      ${seg === 'hall' ? secHall() : seg === 'legend' ? secLegend() : seg === 'small' ? secSmall() : seg === 'room' ? secRoom() : seg === 'pool' ? secPool() : seg === 'dynasty' ? v9try(() => DG_V1D.render(), '') : secChronicle()}
       ${'' /* v1.1.3 — 전당과 100% 중복이던 '커리어' 화면 진입 버튼 제거 · 감독 이력은 역대 감독실에 있음 */}
     </div>`;
 }
@@ -65866,13 +66284,8 @@ return `<div class="tr${r.us ? ' cur' : ''}"><span>${r.rank}</span><span>${esc(r
       ${is.artId ? `<button type="button" class="v131-paper-link" data-act="v9-article" data-id="${esc(is.artId)}">이 호의 기사 본문 보기 ›</button>` : ''}
     </article>`;
 }
-function v131Shelf() {
-const rows = DG_V131.shelfRows(12);
-const sum = DG_V131.shelfSummary();
-if (!rows.length) return '';
-return `<section class="v131-shelf" data-v131="shelf">
-      <div class="slab"><b>왕조의 선반</b><span>${sum.seasons}시즌 · ${sum.games}경기 압축${sum.titles ? ' · 우승 ' + sum.titles : ''}</span></div>
-      <div class="srows">${rows.map(function (r) {
+let v131ShelfGen = 0;
+function v131ShelfRow(r) {
 const str = String(r.results || '');
 const total = Math.max(str.length, r.rounds || 0, 1);
 let cells = '';
@@ -65887,7 +66300,37 @@ return `<div class="srow${r.live ? ' live' : ''}">
           <span class="sy">${r.year}</span>
           <span class="ticks">${cells}</span>
           <span class="res${r.champion ? ' win' : ''}">${esc(res)}</span></div>`;
-}).join('')}</div>
+}
+function v131ShelfLazy(gen) {
+const step = function () {
+try {
+if (gen !== v131ShelfGen) return;
+const el = document.querySelector('[data-v131="shelf"][data-shelf-gen="' + gen + '"] .srows');
+if (!el) return;
+const all = DG_V131.shelfRows(12).slice(1);
+let done = Number(el.getAttribute('data-shelf-done') || 0);
+if (done >= all.length) return;
+const chunk = all.slice(done, done + 2);
+el.insertAdjacentHTML('beforeend', chunk.map(v131ShelfRow).join(''));
+done += chunk.length;
+el.setAttribute('data-shelf-done', String(done));
+if (done < all.length) requestAnimationFrame(step);
+} catch (e) { }
+};
+try { requestAnimationFrame(function () { setTimeout(step, 0); }); }
+catch (e) { setTimeout(step, 32); }
+}
+function v131Shelf() {
+const rows = DG_V131.shelfRows(12);
+const sum = DG_V131.shelfSummary();
+if (!rows.length) return '';
+const gen = ++v131ShelfGen;
+const head = rows.slice(0, 1);
+const rest = rows.slice(1);
+if (rest.length) v131ShelfLazy(gen);
+return `<section class="v131-shelf" data-v131="shelf" data-shelf-gen="${gen}">
+      <div class="slab"><b>왕조의 선반</b><span>${sum.seasons}시즌 · ${sum.games}경기 압축${sum.titles ? ' · 우승 ' + sum.titles : ''}</span></div>
+      <div class="srows" data-shelf-gen="${gen}">${head.map(v131ShelfRow).join('')}</div>
       <div class="plank"></div>
       <div class="note">시즌이 끝나면 그해 승무패와 경기별 결과가 한 줄로 압축되어 선반에 꽂힙니다.</div>
     </section>`;
@@ -66854,9 +67297,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.12';
+return '1.6.13';
 }
-const V150_UI = '1.6.12';
+const V150_UI = '1.6.13';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -67248,8 +67691,8 @@ line.className = 'v150-paper';
 line.setAttribute('data-v150', 'paper');
 line.setAttribute('data-act', 'v150-paper');
 line.innerHTML = `<span class="ml">전북일보</span>
-          <b>${esc((head && head.innerText || '전북일보 1면').trim())}</b>
-          <i>${esc((issue && issue.innerText || '').trim())}</i><em>펼치기 ›</em>`;
+          <b>${esc((head && head.textContent || '전북일보 1면').trim())}</b>
+          <i>${esc((issue && issue.textContent || '').trim())}</i><em>펼치기 ›</em>`;
 paper.parentNode.insertBefore(line, paper);
 }
 v150Hide(paper);
@@ -67258,7 +67701,7 @@ v150Hide(paper);
 const SEG_SHORT = { '레전드 풋프린팅': '레전드', '연대기·기록실': '연대기' };
 v150QA('.v9h-seg button', box).forEach(function (b) {
 const em = b.querySelector('em');
-const full = (b.innerText || '').replace(/\s+/g, ' ').trim().replace(/\s*\d+$/, '').trim();
+const full = (b.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*\d+$/, '').trim();
 if (SEG_SHORT[full] && em) {
 b.setAttribute('aria-label', full);
 b.firstChild.textContent = SEG_SHORT[full] + ' ';
@@ -67271,10 +67714,10 @@ if (mline) v150Rm(v150Q('em', mline));
 const body = v150Q('[data-vh="hall"]', box);
 if (body) {
 const slots = v150QA('.v9h-slot', body);
-const empty = slots.filter(function (s) { return /비어 있음/.test(s.innerText || ''); });
+const empty = slots.filter(function (s) { return /비어 있음/.test(s.textContent || ''); });
 empty.forEach(function (s, i) { if (i >= 3) v150Hide(s); });
 const poolBtn = v150Q('[data-act="v9-hall-seg"][data-id="pool"] em', box);
-const n = poolBtn ? (poolBtn.innerText || '').trim() : '';
+const n = poolBtn ? (poolBtn.textContent || '').trim() : '';
 let line = v150Q('[data-v150="pool"]', body);
 if (!line) {
 line = document.createElement('div');
@@ -68863,7 +69306,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.12',
+version: (V165 && V165.VERSION) || '1.6.13',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -68871,7 +69314,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.6.12';
+const V1611_MARK = '1.6.13';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -72875,6 +73318,7 @@ try { renderFrame(e); } finally { S.inFrame = false; }
 function frame() {
 S.raf = 0;
 if (S.manual) return;
+if (S.trackerMode && !S.action) return;   /* v1.6.13 — 트래커 유휴 프레임 루프 제거(요청 시만 그림) */
 var a = S.action;
 var e = a ? (now() - S.t0) : 0;
 if (a && e >= a.dur) {
@@ -73094,7 +73538,7 @@ ctx.clearRect(0, 0, W, H);
 if (S.trackerMode) {
 drawTrackerView(ctx, W, H, a, e);
 drawFrameEdge(ctx, W, H);
-if (motionAlive() && !S.inFrame && !S.manual && !S.raf) kick();
+if (S.action && !S.inFrame && !S.manual && !S.raf) kick();
 return;
 }
 
@@ -75626,6 +76070,8 @@ return API;
 }
 function destroy() {
 if (S.raf) { global.cancelAnimationFrame(S.raf); S.raf = 0; }
+if (S.trackerRaf) { global.cancelAnimationFrame(S.trackerRaf); S.trackerRaf = 0; }
+S.trackerPending = false;
 if (S.ro) { try { S.ro.disconnect(); } catch (e) {} S.ro = null; }
 S.action = null; S.ctx = null; S.canvas = null; S.mounted = false;
 S.motion.on = false; motionReset();
@@ -75754,6 +76200,11 @@ return S.namesMode;
 namesMode: function () { return S.namesMode; },
 setTrackerMode: function (on) {
 S.trackerMode = !!on;
+if (!S.trackerMode) {
+if (S.trackerRaf) { try { global.cancelAnimationFrame(S.trackerRaf); } catch (e) {} S.trackerRaf = 0; }
+S.trackerPending = false;
+}
+S.trackerDrawnAt = 0;
 if (S.mounted && !S.action && !S.manual) renderFrame(0);
 return !!S.trackerMode;
 },
