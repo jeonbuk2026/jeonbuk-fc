@@ -5692,7 +5692,7 @@ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hi
 padding:5px 0 4px;border-bottom:0;border-left:1px solid rgba(24,33,27,.09)}
 #view .screen.v9 .v131-doc .v131-kv div:first-child{border-left:0;padding-left:0}
 #view .screen.v9 .v131-doc .v131-kv span{font-size:11px}
-#view .screen.v9 .v131-doc .v131-kv b{font-size:12.5px;text-align:left;white-space:nowrap;max-width:100%}
+#view .screen.v9 .v131-doc .v131-kv b{font-size:12.5px;text-align:left;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:keep-all;line-height:1.25;max-width:100%}
 #view .screen.v9 .v131-doc .note{display:none}
 #view .screen.v9 .v131-doc .stamps{margin-top:8px;gap:8px}
 #view .screen.v9 .v131-stamp{height:42px;font-size:13.5px}
@@ -7674,7 +7674,7 @@ const PERSUADE_CARDS = [
 { id: 'playing', name: '출전 보장', eff: '선수 만족 +14 · 다음 시즌 최소 10경기 보장', cost: 0, risk: '감독 선발권 침해 · 라커룸 -2' },
 { id: 'captain', name: '주장단 약속', eff: '만족 +12 · 리더십 인정', cost: 0, risk: '기존 주장단 반발' },
 { id: 'post', name: '은퇴 후 보직 약속', eff: '만족 +18 (지도자 준비 성향 +8 추가)', cost: 0, risk: '보직 1칸 예약' },
-{ id: 'mentor', name: '멘토 역할', eff: '만족 +10 · 유스 성장 +', cost: 0, risk: '없음' },
+{ id: 'mentor', name: '멘토 역할', eff: '만족 +10 · 유스 성장 +1 (잠재 · 상한 92)', cost: 0, risk: '없음' },
 { id: 'money', name: '주급 인상', eff: '만족 +16 · 예산 부담', cost: 0, risk: '주급 상한' }
 ];
 
@@ -11905,6 +11905,7 @@ if (!used[nm]) return nm;
 return null;
 }
 const SQUAD_CAP_HARD = 30;
+const YOUTH_POT_CAP = 95;
 const POS_TARGET = { GK: 3, DF: 9, MF: 10, FW: 8 };
 
 function usedNums(s0) {
@@ -12675,7 +12676,7 @@ const growth = 1 + Math.round((preset.mods.youth || 0) / 25);
 if (target) {
 const ovr0 = target.ovr;
 target.ovr = Math.min(target.pot + 2, target.ovr + growth);
-target.pot = Math.min(92, target.pot + 1);
+target.pot = Math.min(YOUTH_POT_CAP, target.pot + 1);
 try { if (window.DG_V165 && DG_V165.statGrow) DG_V165.statGrow(target, target.ovr - ovr0); } catch (e) { }
 mods.youth += 12;
 logs.push(target.name + ' OVR +' + growth + ' (잠재 ' + target.pot + ')');
@@ -13655,11 +13656,38 @@ ovr: 63, pot: 74, value: marketValue(63, 19, 74, 'GK'), wage: 220, years: 2, nat
 traits: ['긴급 유스 GK'], stats: defaultStats('GK', 63), morale: 78, fit: 90, form: 0, youth: true,
 goals: 0, assists: 0, apps: 0, ratingSum: 0, injured: 0, careerApps: 0, careerGoals: 0, careerAssists: 0, signedYear: S.year
 };
+let cut = null, exception = false;
+const liveN = (S.players || []).filter(x => x && !x.retired).length;
+if (liveN >= SQUAD_CAP_HARD) {
+const xi0 = Array.isArray(S.xi) ? S.xi : [];
+const spare = (S.players || []).filter(x => x && !x.retired && x.pos !== 'GK' && x.youth
+&& (Number(x.age) || 30) <= 20 && (Number(x.ovr) || 0) < 70 && xi0.indexOf(x.id) < 0)
+.sort((a, b) => (Number(a.ovr) || 0) - (Number(b.ovr) || 0) || (Number(b.age) || 0) - (Number(a.age) || 0));
+cut = spare[0] || null;
+if (cut) {
+S.players = S.players.filter(x => x.id !== cut.id);
+try { S.xi = (S.xi || []).map(x => (x === cut.id ? null : x)); } catch (e) { }
+try {
+if (S.carry && Array.isArray(S.carry.released)) {
+S.carry.released.push({ name: cut.name, age: cut.age, ovr: cut.ovr, pos: cut.pos, wage: cut.wage, reason: '긴급 GK 자리 정리' });
+}
+} catch (e) { }
+} else {
+exception = true;
+p.gkEmergency = true;
+}
+}
 S.players.push(p);
 out.added = true; out.name = nm;
+out.cut = cut ? cut.name : null;
+out.exception = exception;
 out.reason = ks.length ? 'all-out' : 'none';
-out.msg = (ks.length ? '골키퍼 전원 결장 — ' : '골키퍼 0명 — ') + '긴급 유스 GK ' + nm + '을(를) 등록했습니다';
+out.msg = (ks.length ? '골키퍼 전원 결장 — ' : '골키퍼 0명 — ') + '긴급 유스 GK ' + nm + '을(를) 등록했습니다'
++ (cut ? ' (' + cut.name + ' 방출로 정원 ' + SQUAD_CAP_HARD + '명 유지)' : '')
++ (exception ? ' · 정원 예외 임시 등록' : '');
 S.flags.gkGuard = { year: S.year, round: (S.season && S.season.round) || 0, name: nm, added: true, reason: out.reason, msg: out.msg };
+if (cut) S.flags.gkGuard.cut = cut.name;
+if (exception) S.flags.gkGuard.exception = true;
 if (!opts.silent) {
 try { addNews('youth', { player: nm, age: 19, pos: 'GK', oppId: null }); } catch (e) { }
 }
@@ -13933,7 +13961,7 @@ normalizeOvr,
 newGame, load, save, saveStats, reset, hasSave,
 phase, year, finance, wageBill, budgetText, won, eok, man,
 byId, targetById, players: () => S.players,
-marketValue, clampValue, ensureGK, gkCount, youthNeedPos, nextYouthName, SQUAD_CAP_HARD,
+marketValue, clampValue, ensureGK, gkCount, youthNeedPos, nextYouthName, SQUAD_CAP_HARD, YOUTH_POT_CAP,
 byIdNamed,
 wageCapState, chargeWagePenalty,
 autoXI, setFormation, setSlot, xiPlayers, benchPlayers, teamRating,
@@ -17694,6 +17722,7 @@ rq.prob = Math.round(prob * 100);
 if (ok) {
 p.morale = clamp(p.morale + 12, 20, 100);
 p.transferListed = false;
+p.leaveNext = false; p.leaveFee = 0; p.leavePct = 0;   /* v1.6.17 — 잔류 성공이면 거절 때 잡힌 이적 예정도 취소 */
 p.requested = false;    /* 잔류 확정 — 같은 시즌 재요청 금지(requestCheck 가드와 함께) */
 s.club.locker = clamp(s.club.locker + 3, 0, 100);
 if (cards.indexOf('playing') >= 0) v.guarantees.push({ player: p.name, type: 'playing', year: s.year, games: 10 });
@@ -17708,11 +17737,16 @@ msg: p.name + ' — “알겠습니다. 여기서 하겠습니다.”' + (mentor
 }
 p.morale = clamp(p.morale - 8, 20, 100);
 p.transferListed = true;
+const failPct = (opts && opts.sellOn) || 15;
+p.leaveNext = true;
+p.leaveFee = r1(p.value * 1.1);
+p.leavePct = failPct;
 s.club.locker = clamp(s.club.locker - 3, 0, 100);
 v.requestHistory.push({ name: p.name, reason: rq.reason, result: '거절', year: s.year, round: ROUND() });
 GM.save();
 reactToEvent('request_fail');
-return { ok: true, stayed: false, prob: Math.round(prob * 100), msg: p.name + ' — “그 말은 못 믿겠습니다.” (이적 요청 유지)' };
+return { ok: true, stayed: false, leaveNext: true, leaveFee: p.leaveFee, leavePct: p.leavePct,
+prob: Math.round(prob * 100), msg: p.name + ' — “그 말은 못 믿겠습니다.” (이적 요청 유지 — 다음 이적시장에 이적 예정)' };
 }
 
 function disciplineStep() {
@@ -28147,7 +28181,8 @@ if (!young) return;
 const played = (playedSet ? !!playedSet[x.id] : ((x.apps || 0) > 0)) || called[x.id] || called['n:' + x.name];
 if (!played) return;
 const before = x.ovr;
-x.pot = Math.min(95, Math.round((x.pot || x.ovr) + PERK_RULES.youthPot));
+const potCap = (window.DG_GAME && Number(window.DG_GAME.YOUTH_POT_CAP)) || 95;
+x.pot = Math.min(potCap, Math.round((x.pot || x.ovr) + PERK_RULES.youthPot));
 x.ovr = Math.min(x.pot, Math.round(x.ovr + PERK_RULES.youthOvr));
 try { if (window.DG_V165 && DG_V165.statGrow) DG_V165.statGrow(x, x.ovr - before); } catch (e) { }
 if (x.ovr > before) {
@@ -28951,7 +28986,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.6.16', state, boot, install,
+VERSION, DISPLAY: '1.6.17', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -44533,7 +44568,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.6.16';
+const VERSION = '1.6.17';
 
 const OFF = {
 GK: { pace: -26, shoot: -54, pass: -8, def: 0, phys: -2 },
@@ -45479,7 +45514,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.6.16';
+const VERSION = '1.6.17';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -45839,7 +45874,7 @@ window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, 
   function renderNav() {
     const nav = $('nav');
     const S = G.S;
-    if (!S || ['start', 'preset', 'camp', 'seasonend', 'carry'].includes(UI.route)) { nav.classList.add('hidden'); return; }
+    if (!S || ['start', 'preset', 'seasonend', 'carry'].includes(UI.route)) { nav.classList.add('hidden'); return; }
     nav.classList.remove('hidden');
     const tabs = [
       ['office', 'home', '오피스'], ['squad', 'squad', '스쿼드'], ['transfer', 'transfer', '이적'],
@@ -45878,7 +45913,7 @@ window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, 
     renderChrome();
     renderNav();
     const v = $('view');
-    v.classList.toggle('no-nav', ['start', 'preset', 'camp', 'seasonend', 'carry'].includes(UI.route));
+    v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry'].includes(UI.route));
     v.scrollTop = 0;
     if (!S) {
       v.innerHTML = UI.route === 'preset' ? screenPreset() : screenStart();
@@ -48034,7 +48069,7 @@ window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, 
   function renderNav() {
     const nav = $('nav');
     const S = gS();
-    if (!S || ['start', 'preset', 'camp', 'seasonend', 'carry'].includes(UI.route)) { nav.classList.add('hidden'); return; }
+    if (!S || ['start', 'preset', 'seasonend', 'carry'].includes(UI.route)) { nav.classList.add('hidden'); return; }
     nav.classList.remove('hidden');
     const tabs = [
       ['office', 'home', '오피스'], ['transfer', 'transfer', '이적'], ['squad', 'squad', '스쿼드'],
@@ -50089,7 +50124,7 @@ renderChrome();
 renderLiveBand();
 renderNav();
 const v = $('view');
-v.classList.toggle('no-nav', ['start', 'preset', 'camp', 'seasonend', 'carry', 'negotiate'].includes(UI.route));
+v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry', 'negotiate'].includes(UI.route));
 v.scrollTop = 0;
 if (!s) {
 v.innerHTML = UI.route === 'preset' ? screenPreset() : screenStart();
@@ -52110,7 +52145,7 @@ const s = s5();
 renderChrome();
 renderNav();
 const v = $('view');
-v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry', 'negotiate', 'camp'].includes(UI.route));
+v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry', 'negotiate'].includes(UI.route));
 v.scrollTop = 0;
 if (!s) { v.innerHTML = UI.route === 'preset' ? screenPreset() : screenStart(); return; }
 if (UI.route === 'start') v.innerHTML = screenStart();
@@ -53797,7 +53832,7 @@ const s = s5();
 renderChrome();
 renderNav();
 const v = $('view');
-v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry', 'negotiate', 'camp'].includes(UI.route));
+v.classList.toggle('no-nav', ['start', 'preset', 'seasonend', 'carry', 'negotiate'].includes(UI.route));
 v.scrollTop = 0;
 if (!s) { v.innerHTML = UI.route === 'preset' ? screenPreset() : screenStart(); return; }
 if (UI.route === 'start') v.innerHTML = screenStart();
@@ -55462,7 +55497,7 @@ const V7_TABS = [
 ['legends', '전당', 'star']
 ];
 const V7_TAB_OF = {
-office: 'home', home: 'home', match: 'home',
+office: 'home', home: 'home', match: 'home', camp: 'home',
 squad: 'squad',
 transfer: 'transfer', negotiate: 'transfer',
 club: 'club', manager: 'club', owner: 'club', business: 'club', fans: 'club',
@@ -56173,7 +56208,7 @@ else if (UI.route === 'owner') v7MarkOwnerSeen();
 renderChrome();
 renderNav();
 const v = $('view');
-const NO_NAV = ['start', 'preset', 'seasonend', 'carry', 'camp'];
+const NO_NAV = ['start', 'preset', 'seasonend', 'carry'];
 v.classList.toggle('no-nav', NO_NAV.indexOf(UI.route) >= 0);
 v.scrollTop = 0;
 if (!s) {
@@ -59481,7 +59516,7 @@ tb.innerHTML = `<div class="v9-hb">
 function v9Nav() {
 const nav = $('nav');
 const s = v9s();
-if (!s || ['start', 'preset', 'camp', 'seasonend', 'carry'].indexOf(UI.route) >= 0) {
+if (!s || ['start', 'preset', 'seasonend', 'carry'].indexOf(UI.route) >= 0) {
 nav.classList.add('hidden'); return;
 }
 nav.classList.remove('hidden');
@@ -59631,6 +59666,11 @@ if (task) add({
 key: 'task', tone: 'gold', icon: (task.act === 'tab' && task.id === 'owner') ? 'club' : 'doc',
 label: task.title, tag: (task.tag && String(task.title).indexOf(task.tag) >= 0) ? '결재' : (task.tag || '결재'),
 act: task.act, id: task.id || ''
+});
+const ivq = v9try(() => (window.DG_GM4 && DG_GM4.interviewQueue) ? (DG_GM4.interviewQueue() || []) : [], []);
+if (ivq.length && !(task && task.act === 'v4-iv-open')) add({
+key: 'iv', tone: 'gold', icon: 'user',
+label: '선수 면담 ' + ivq.length + '건', tag: '면담', act: 'v4-iv-open'
 });
 const lk = v9try(() => (window.DG_V98 && DG_V98.pending) ? DG_V98.pending() : null, null);
 if (lk) add({
@@ -66069,7 +66109,18 @@ body: '', kv: [], note: '', act: it.act || 'tab', id: it.id || ''
 const add = (k, v) => { if (v !== '' && v != null) d.kv.push({ k: k, v: String(v) }); };
 const pxy = (p) => p ? (p.name + ' · ' + (p.pos || '') + ' ' + v131n(p.age) + '세') : '';
 try {
-if (it.key === 'rq') {
+if (it.key === 'iv') {
+const q = (window.DG_GM4 && DG_GM4.interviewQueue) ? (DG_GM4.interviewQueue() || []) : [];
+const p = q[0];
+if (p) {
+d.title = '거취 면담 결재';
+d.body = '은퇴·거취를 정할 선수가 ' + q.length + '명 기다립니다. 면담으로 재계약·은퇴·이적을 결정해 주세요.';
+add('선수', pxy(p));
+add('OVR', Math.round(v131n(p.ovr)));
+add('대기', q.length + '건');
+d.note = '총무 검토 — 결정하지 않으면 면담 없이 다음 시즌으로 넘어갑니다.';
+}
+} else if (it.key === 'rq') {
 const q = (window.DG_GM4 && DG_GM4.requestQueue) ? (DG_GM4.requestQueue() || []) : [];
 const p = q[0];
 if (p) {
@@ -66211,6 +66262,10 @@ const s = v9s() || {};
 const k = String((it && it.key) || '');
 const fallback = () => k + '|' + String((it && it.label) || '') + '|' + String((it && it.id) || '');
 try {
+if (k === 'iv') {
+const q = v9try(() => (window.DG_GM4 && DG_GM4.interviewQueue) ? (DG_GM4.interviewQueue() || []) : [], []);
+return 'iv|' + q.length + '|' + q.map(function (p) { return p && p.playerId; }).filter(Boolean).join(',');
+}
 if (k === 'rq') {
 const q = v9try(() => (window.DG_GM4 && DG_GM4.requestQueue) ? (DG_GM4.requestQueue() || []) : [], []);
 return 'rq|' + q.length + '|' + q.map(function (p) { return p && p.id; }).filter(Boolean).join(',');
@@ -66265,7 +66320,7 @@ return k + '|' + v131n(abs.xiHit) + '|' + ((abs.list || []).length);
 return fallback();
 }
 
-const V131_DOC_ORDER = ['rq', 'ov', 'mgo', 'mil', 'locker', 'in', 'hall', 'renew', 'wage', 'sp', 'mgr', 'gk', 'task'];
+const V131_DOC_ORDER = ['iv', 'rq', 'ov', 'mgo', 'mil', 'locker', 'in', 'hall', 'renew', 'wage', 'sp', 'mgr', 'gk', 'task'];
 const V131_DOC_SKIP = { sm: 1, xi: 1, abs: 1, youth: 1, bigoffer: 1, wsettle: 1 };
 function v131Docs() {
 if (!v9s()) return [];
@@ -67626,9 +67681,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.6.16';
+return '1.6.17';
 }
-const V150_UI = '1.6.16';
+const V150_UI = '1.6.17';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -68490,7 +68545,7 @@ if (V152_WARN[it.key] != null) warn.push(it);
 else appr.push(it);
 });
 warn.sort(function (a, b) { return V152_WARN[a.key] - V152_WARN[b.key]; });
-const APPR_ORDER = { youth: -2, bigoffer: -1, rq: 0, ov: 1, mgo: 2, mil: 3, locker: 4, in: 5, hall: 6, renew: 7, sp: 8 };
+const APPR_ORDER = { youth: -2, bigoffer: -1, iv: -0.5, rq: 0, ov: 1, mgo: 2, mil: 3, locker: 4, in: 5, hall: 6, renew: 7, sp: 8 };
 const rank = function (x) { return APPR_ORDER[x.key] == null ? 9 : APPR_ORDER[x.key]; };
 appr.sort(function (a, b) { return rank(a) - rank(b); });
 const isTask = function (x) { return x.key === 'task'; };
@@ -69664,7 +69719,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.6.16',
+version: (V165 && V165.VERSION) || '1.6.17',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -69672,7 +69727,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.6.16';
+const V1611_MARK = '1.6.17';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
