@@ -7781,7 +7781,7 @@ const PERSUADE_CARDS = [
 { id: 'playing', name: '출전 보장', eff: '선수 만족 +14 · 다음 시즌 최소 10경기 보장', cost: 0, risk: '감독 선발권 침해 · 라커룸 -2' },
 { id: 'captain', name: '주장단 약속', eff: '만족 +12 · 리더십 인정', cost: 0, risk: '기존 주장단 반발' },
 { id: 'post', name: '은퇴 후 보직 약속', eff: '만족 +18 (지도자 준비 성향 +8 추가)', cost: 0, risk: '보직 1칸 예약' },
-{ id: 'mentor', name: '멘토 역할', eff: '만족 +10 · 유스 성장 +1 (잠재 · 상한 92)', cost: 0, risk: '없음' },
+{ id: 'mentor', name: '멘토 역할', eff: '만족 +10 · 유스 성장 +1 (잠재 · 상한 95)', cost: 0, risk: '없음' },
 { id: 'money', name: '주급 인상', eff: '만족 +16 · 예산 부담', cost: 0, risk: '주급 상한' }
 ];
 
@@ -17568,9 +17568,10 @@ link[vet.id] = cand.id;
 vet.morale = clamp((Number(vet.morale) || 70) + 3, 20, 100);
 cand.morale = clamp((Number(cand.morale) || 70) + 6, 20, 100);
 s.club.locker = clamp((Number(s.club.locker) || 50) + 1, 0, 100);
+const potCap = (window.DG_GAME && Number(window.DG_GAME.YOUTH_POT_CAP)) || 95;
 const potBefore = Math.round(Number(cand.pot) || 0);
 let potAfter = potBefore, growth = 'pot';
-if (potBefore > 0 && potBefore < 92) { cand.pot = Math.min(92, potBefore + 1); potAfter = Math.round(cand.pot); }
+if (potBefore > 0 && potBefore < potCap) { cand.pot = Math.min(potCap, potBefore + 1); potAfter = Math.round(cand.pot); }
 else { cand.ovr = Math.min(99, Math.round(Number(cand.ovr) || 60) + 1); growth = 'ovr'; potAfter = Math.round(Number(cand.pot) || potBefore);
 try { if (window.DG_V165 && DG_V165.statGrow) DG_V165.statGrow(cand, 1); } catch (e) { } }
 const tag = (cand.name || '') + '(' + (cand.pos || '') + (cand.age != null && cand.age !== '' ? '·' + cand.age + '세' : '') + ')';
@@ -29093,7 +29094,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.8.1', state, boot, install,
+VERSION, DISPLAY: '1.8.2', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -44675,7 +44676,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const EXPORT_MAX = 40;
 
 const OFF = {
@@ -45656,7 +45657,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -45892,7 +45893,7 @@ scoutResult:[{"id":"scout_result_01","o":"good","t":"쇼케이스 성공! {name}
 /* ===== v170.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const P = window.DG_V170_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const O = () => { try { return window.DG_V9O || null; } catch (e) { return null; } };
@@ -46743,7 +46744,7 @@ window.DG_V180_PHRASES={"studyReport":[{"id":"study_01","result":"great","label"
 /* ===== v180.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const P = window.DG_V180_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V165 = () => { try { return window.DG_V165 || null; } catch (e) { return null; } };
@@ -51903,7 +51904,7 @@ lastImpatientAt = t;
 try { return AU.sfx('impatient'); } catch (e) { return false; }
 }
 
-let cardObjUrl = '', pendingMeet = null;
+let cardObjUrl = '';
 function revokeCardUrl() { try { if (cardObjUrl) URL.revokeObjectURL(cardObjUrl); } catch (e) { } cardObjUrl = ''; }
 function noteBox(note) {
 return note ? `<div data-v105="card-note" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.34);font-size:12.5px;font-weight:800;color:#BFE8C9;line-height:1.45">${esc(note)}</div>` : '';
@@ -51926,37 +51927,6 @@ return true;
 const MEET_LABEL = { extend: '재계약 합의', retire: '은퇴 합의', transfer: '이적 합의', stay: '잔류 설득', youth_callup: '유스 콜업' };
 function meetNote(ex) { return ex.mentorNote || (ex.clauses || []).find(c => String(c || '').indexOf('🌱') === 0) || ''; }
 function meetBatch(fn) { const B = window.DG_BATCH; if (B && B.run) B.run(fn); else fn(); }
-function meetingSummary(playerId, outcome, extra) {
-try {
-const s = vS();
-const p = s && G.byId ? G.byId(playerId) : null;
-if (!p) return false;
-const ex = extra || {};
-const label = MEET_LABEL[outcome] || '단장 면담';
-const note = meetNote(ex);
-const rows = [];
-if (ex.badge) rows.push(['합의', ex.badge]);
-if (ex.term) rows.push(['기간·조건', ex.term]);
-if (ex.wage) rows.push(['주급', ex.wage]);
-if (ex.fee) rows.push(['이적료', ex.fee]);
-if (ex.newRole) rows.push(['새 보직', ex.newRole + (ex.department ? ' · ' + ex.department : '')]);
-if (ex.summary) rows.push(['요약', ex.summary]);
-const cl = (ex.clauses || []).filter(c => String(c || '').indexOf('🌱') !== 0);
-if (cl.length) rows.push(['특약', cl.join(' · ')]);
-pendingMeet = { playerId: playerId, outcome: outcome, extra: ex };
-openModal(`
-        <div class="eyebrow" style="color:#E3C77E">PLAYER MEETING · ${esc(label)}</div>
-        <h2 style="margin-top:4px">${esc(p.name)} · ${esc(label)}</h2>
-        <div class="sub">${p.age}세 · ${esc(p.pos || '')} · OVR ${Math.round(Number(p.ovr) || 0)}</div>
-        ${rows.length ? `<div class="card flat" style="margin-top:9px">${rows.map(r => `<div class="kv"><span class="k">${esc(r[0])}</span><span class="v">${esc(r[1])}</span></div>`).join('')}</div>` : ''}
-        ${noteBox(note)}
-        <div class="btn-row">
-          <button class="btn ghost" data-act="close">닫기</button>
-          <button class="btn" data-act="v4-card-make">합의 카드 만들기</button>
-        </div>`);
-return true;
-} catch (e) { return false; }
-}
 async function meetingCard(playerId, outcome, extra) {
 try {
 const s = vS();
@@ -53310,8 +53280,12 @@ return `
       <div style="height:6px"></div>`;
 }
 
+const RQ_CARDS = ['playing', 'money', 'captain', 'mentor'];
 function openRequestModal(rq, remain) {
 const left = (remain != null) ? remain : G4.requestQueue().length;
+UI.ivCards = (UI.ivCards || []).filter(x => RQ_CARDS.indexOf(x) >= 0);
+const cards = V4D.PERSUADE_CARDS.filter(c => RQ_CARDS.indexOf(c.id) >= 0);
+const picked = UI.ivCards;
 openModal(`
       <div class="eyebrow" style="color:#F5B942">TRANSFER REQUEST · 선수 요청</div>
       <h2 style="margin-top:4px">${esc(rq.name)} 이적 요청</h2>
@@ -53323,11 +53297,15 @@ openModal(`
         <div class="kv"><span class="k">모랄</span><span class="v">${rq.morale} / 100</span></div>
         <div class="kv"><span class="k">요구</span><span class="v">${esc(rq.want)}</span></div>
       </div>
+      <div class="hr-label">제안 카드</div>
+      ${cards.map(c => { const on = picked.indexOf(c.id) >= 0; return `<div class="neg-card${on ? ' on' : ''}" data-act="v4-rq-card" data-id="${c.id}" role="button" aria-pressed="${on ? 'true' : 'false'}">
+        <div data-rq="ck" style="width:14px;font-weight:900;color:#4ADE80">${on ? '✓' : ''}</div>
+        <div><div class="t">${esc(c.name)}</div><div class="d">${esc(c.eff)}</div></div></div>`; }).join('')}
       <div class="btn-row" style="margin-top:10px">
         <button class="btn ghost" data-act="v4-rq-allow" data-id="${rq.playerId}">이적 허용</button>
-        <button class="btn" data-act="v4-rq-stay" data-id="${rq.playerId}">면담 · 잔류 설득</button>
+        <button class="btn" data-act="v4-rq-stay" data-id="${rq.playerId}">면담 · 잔류 설득${picked.length ? ' (' + picked.length + '장)' : ''}</button>
       </div>
-      <div class="fab-note">1터치 결정 · 남은 요청 ${left}건 · [면담 · 잔류 설득]은 바로 처리 · [이적 허용]은 셀온 조항(0% / 15%) 선택 후 확정</div>`);
+      <div class="fab-note">제안 카드 <b data-rq="cnt">${picked.length}</b>장 선택 · [면담 · 잔류 설득]은 고른 제안을 반영해 바로 처리 · [이적 허용]은 셀온 조항(0% / 15%) 선택 후 확정 · 남은 요청 ${left}건</div>`);
 }
 
 function openAllowRequestModal(playerId) {
@@ -53568,14 +53546,6 @@ startAuto({});
 break;
 }
 
-case 'v4-card-make': {
-const pm = pendingMeet;
-if (!pm) break;
-pendingMeet = null;
-if (!el.disabled) { el.disabled = true; el.textContent = '카드 만드는 중…'; }
-if (!(await meetingCard(pm.playerId, pm.outcome, pm.extra))) { el.disabled = false; el.textContent = '합의 카드 만들기'; toast('카드를 만들지 못했습니다', true); }
-break;
-}
 case 'v4-iv-open': {
 const q = G4.interviewQueue();
 if (q.length) {
@@ -53589,20 +53559,28 @@ const q = G4.requestQueue();
 if (q.length) openRequestModal(q[0], q.length); else toast('대기 중인 이적 요청이 없습니다');
 break;
 }
+case 'v4-rq-card': {
+const on = UI.ivCards.indexOf(id) < 0;
+if (on) UI.ivCards.push(id); else UI.ivCards = UI.ivCards.filter(x => x !== id);
+el.classList.toggle('on', on);
+el.setAttribute('aria-pressed', on ? 'true' : 'false');
+const ck = el.querySelector('[data-rq="ck"]');
+if (ck) ck.textContent = on ? '✓' : '';
+const n = UI.ivCards.length;
+const stayBtn = document.querySelector('#modal [data-act="v4-rq-stay"]');
+if (stayBtn) stayBtn.textContent = '면담 · 잔류 설득' + (n ? ' (' + n + '장)' : '');
+const cnt = document.querySelector('#modal [data-rq="cnt"]');
+if (cnt) cnt.textContent = String(n);
+break;
+}
 case 'v4-rq-stay': {
 meetBatch(() => {
-const r = G4.resolveRequest(id, 'stay', { cards: [], wageRaise: 0 });
+const cards = UI.ivCards.slice();
+const r = G4.resolveRequest(id, 'stay', { cards, wageRaise: cards.indexOf('money') >= 0 ? 10 : 0 });
 UI.ivCards = [];
 closeModal(); render();
 AU.sfx('signing');
 toast(r.msg, !r.stayed);
-if (r.stayed) {
-meetingSummary(id, 'stay', {
-badge: '이적 요청', term: '잔류 합의', wage: (G.byId(id) && G.byId(id).wage) ? wage(G.byId(id).wage) + '/주' : '',
-quote: '알겠습니다. 여기서 하겠습니다.',
-clauses: []
-});
-}
 });
 break;
 }
@@ -53614,13 +53592,6 @@ UI.ivCards = [];
 closeModal(); render();
 AU.sfx('offer');
 toast(r.msg || '이적 허용');
-if (r.allowed) {
-meetingSummary(id, 'transfer', {
-badge: '이적 요청', toClub: '이적 시장', fee: r.fee ? eok4(r.fee) : '다음 창', term: '이적 허용',
-quote: '새로운 곳에서 뛰겠습니다. 감사했습니다.',
-clauses: ['셀온 ' + (parseFloat(el.dataset.v) || 15) + '%']
-});
-}
 });
 break;
 }
@@ -53664,19 +53635,7 @@ const r = G4.resolveInterview(id, 'retire', { cards: UI.ivCards.slice(), role: e
 UI.ivCards = [];
 closeModal(); render();
 toast(r.msg, !r.accepted);
-if (r.accepted) {
-AU.sfx('ceremony');
-const p = G.byId(id) || {};
-const def = V4D.POSTS.find(x => x.id === el.dataset.v) || { name: '코치', eff: '' };
-meetingSummary(id, 'retire', {
-newRole: def.name, department: POST_DEPT[el.dataset.v] || '구단',
-term: '시즌 종료 · 은퇴', badge: '은퇴 면담',
-quote: '여기서 마무리하겠습니다. 마지막까지 이 유니폼을 입고 싶습니다.',
-summary: (p.name || '') + ' — ' + def.name + ' 임명' + (def.eff ? ' · ' + def.eff : ''),
-clauses: (r.mentor && r.mentor.ok ? [G4.mentorLine(r.mentor)] : []),
-mentorNote: r.mentor && r.mentor.ok ? G4.mentorLine(r.mentor) : ''
-});
-}
+if (r.accepted) AU.sfx('ceremony');
 });
 break;
 }
@@ -53687,17 +53646,7 @@ const r = G4.resolveInterview(id, 'renew', { cards: UI.ivCards.slice(), wageRais
 UI.ivCards = [];
 closeModal(); render();
 toast(r.msg, !r.accepted);
-if (r.accepted) {
-AU.sfx('signing');
-const p = G.byId(id) || {};
-meetingSummary(id, 'extend', {
-term: '1년' + (raise ? ' · 주급 ' + (raise > 0 ? '+' : '') + raise + '%' : ' · 주급 동결'),
-wage: p.wage ? wage(p.wage) + '/주' : '', badge: '은퇴 면담',
-quote: '1년 더 하겠습니다. 약속은 잊지 않겠습니다.',
-clauses: (r.mentor && r.mentor.ok ? [G4.mentorLine(r.mentor)] : []),
-mentorNote: r.mentor && r.mentor.ok ? G4.mentorLine(r.mentor) : ''
-});
-}
+if (r.accepted) AU.sfx('signing');
 });
 break;
 }
@@ -53707,13 +53656,6 @@ const r = G4.resolveInterview(id, 'transfer', { cards: UI.ivCards.slice() });
 UI.ivCards = [];
 closeModal(); render();
 toast(r.msg, !r.accepted);
-if (r.accepted) {
-const p = G.byId(id) || {};
-meetingSummary(id, 'transfer', {
-toClub: '이적 시장', fee: p.value ? eok4(p.value) : '', term: '이적 허용',
-badge: '이적 허용', quote: '보내주셔서 감사합니다. 뛸 수 있는 곳으로 가겠습니다.'
-});
-}
 });
 break;
 }
@@ -69812,9 +69754,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.8.1';
+return '1.8.2';
 }
-const V150_UI = '1.8.1';
+const V150_UI = '1.8.2';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -71850,7 +71792,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.8.1',
+version: (V165 && V165.VERSION) || '1.8.2',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -71858,7 +71800,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.8.1';
+const V1611_MARK = '1.8.2';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -72523,7 +72465,7 @@ function v170Pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
 function v170Mega() { try { return (V170 && V170.pending) ? V170.pending() : null; } catch (e) { return null; } }
 function v170Scout() { try { return (V170 && V170.scout) ? V170.scout() : null; } catch (e) { return null; } }
 function v170FavUsed() { const s = v170S(); const v = V170 && V170.state ? V170.state() : null; return !!(s && v && Number(v.favYear) === Number(s.year)); }
-function v170Ver() { return (V170 && V170.VERSION) || '1.8.1'; }
+function v170Ver() { return (V170 && V170.VERSION) || '1.8.2'; }
 
 function v170MegaCard() {
 const o = v170Mega(), s = v170S();
@@ -72795,7 +72737,7 @@ function v180S() { try { return G.S; } catch (e) { return null; } }
 function v180Eok(n) { try { return G.eok(n); } catch (e) { return (Math.round((Number(n) || 0) * 10) / 10) + '억'; } }
 function v180Info() { try { return (V180 && V180.legacyInfo) ? V180.legacyInfo() : null; } catch (e) { return null; } }
 function v180State() { try { return (V180 && V180.state) ? V180.state() : null; } catch (e) { return null; } }
-function v180Ver() { return (V180 && V180.VERSION) || '1.8.1'; }
+function v180Ver() { return (V180 && V180.VERSION) || '1.8.2'; }
 function v180Flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
 function v180LegacyCard() {
