@@ -20405,7 +20405,18 @@ for (let i = from; i < arr.length; i++) if (arr[i] && arr[i].home) return arr[i]
 return null;
 }
 
-function mentorGroup(pos) { try { return (D && D.POS_GROUP && D.POS_GROUP[pos]) || 'MF'; } catch (e) { return 'MF'; } }
+function mentorGroup(pos) {
+const p = String(pos || '');
+if (p === 'GK' || p === 'DF' || p === 'MF' || p === 'FW') return p;
+try { return (D && D.POS_GROUP && D.POS_GROUP[p]) || 'MF'; } catch (e) { return 'MF'; }
+}
+function mentorSameFamily(a, b) { return (mentorGroup(a) === 'GK') === (mentorGroup(b) === 'GK'); }
+function mentorFamilyMsg(legendPos) {
+return mentorGroup(legendPos) === 'GK' ? 'GK 멘토는 GK 유망주만 가르칠 수 있습니다' : '필드플레이어 멘토는 필드플레이어 유망주만 가르칠 수 있습니다';
+}
+function mentorNoCandMsg(legendPos) {
+return mentorGroup(legendPos) === 'GK' ? '멘토링할 23세 이하 GK 유망주가 없습니다' : '멘토링할 23세 이하 필드플레이어 유망주가 없습니다';
+}
 
 function mentorCandidates(legendId) {
 const s = S();
@@ -20417,7 +20428,7 @@ const curId = (rec && rec.player) || null;
 const legGrp = mentorGroup(l.pos);
 const all = (s.players || []).filter(p => p && !p.retired);
 const free = (p) => !p.legendMentor || p.id === curId;
-let pool = all.filter(p => free(p) && (p.age || 99) <= 23);
+let pool = all.filter(p => free(p) && (p.age || 99) <= 23 && mentorSameFamily(p.pos, l.pos));
 const xi = (s.xi || []);
 return pool.map(p => ({
 id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, pot: p.pot,
@@ -20465,15 +20476,18 @@ if (cand.legendMentor) return { ok: false, msg: cand.legendMentor + '의 멘토�
 if (!((cand.age || 99) <= 23)) {
 return { ok: false, msg: '멘토링 대상은 23세 이하 유망주입니다' };
 }
+if (!mentorSameFamily(cand.pos, l.pos)) {
+return { ok: false, msg: mentorFamilyMsg(l.pos) };
+}
 } else {
 const free = (s.players || []).filter(p => p && !p.retired && !p.legendMentor);
 const byPot = (a, b) => (b.pot - b.age) - (a.pot - a.age) || (a.age - b.age);
-const young = free.filter(p => (p.age || 99) <= 23);
+const young = free.filter(p => (p.age || 99) <= 23 && mentorSameFamily(p.pos, l.pos));
 cand = young.filter(p => mentorGroup(p.pos) === legGrp).sort(byPot)[0]
 || young.slice().sort(byPot)[0]
 || null;
 }
-if (!cand) return { ok: false, msg: '멘토링할 유망주가 없습니다' };
+if (!cand) return { ok: false, msg: mentorNoCandMsg(l.pos) };
 
 const released = (old && old.id !== cand.id) ? releaseMentor(old, kept) : null;
 
@@ -29223,7 +29237,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.8.6.1', state, boot, install,
+VERSION, DISPLAY: '1.8.6.2', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -42378,7 +42392,7 @@ audit: audit
 'use strict';
 
 const VERSION = '1.5.2';
-const MAX_SEASONS = 3;
+const MAX_SEASONS = 2;
 const POT_CAP = 95;
 const WEAK = { GK: '선방 판단', DF: '대인 방어', MF: '전진 패스', FW: '결정력' };
 
@@ -42396,6 +42410,16 @@ if (WEAK[p]) return p;
 try { return (D() && D().POS_GROUP && D().POS_GROUP[p]) || 'MF'; } catch (e) { return 'MF'; }
 }
 function weakOf(pos) { return WEAK[group(pos)] || WEAK.MF; }
+function sameFamily(g1, g2) { return (g1 === 'GK') === (g2 === 'GK'); }
+function familyOf(pos) { return group(pos) === 'GK' ? 'GK' : '필드'; }
+function familyMsg(pos) {
+return group(pos) === 'GK' ? 'GK 멘토는 GK 유망주만 가르칠 수 있습니다' : '필드플레이어 멘토는 필드플레이어 유망주만 가르칠 수 있습니다';
+}
+function clearSuccessor(p, coachName) {
+if (!p) return;
+if (coachName && p.successorMentor && p.successorMentor !== String(coachName)) return;
+delete p.successorMentor; delete p.successorSince; delete p.successorWeak;
+}
 
 function ensure() {
 const s = S();
@@ -42491,7 +42515,7 @@ function protegees(coachName) {
 const coach = coachOf(coachName);
 const g = coach ? group(coach.pos) : 'MF';
 const free = youngPool().filter(function (p) { return !p.mentor || p.mentor === String(coachName); });
-const list = free.filter(function (p) { return (p.age || 99) <= 23; });
+const list = free.filter(function (p) { return (p.age || 99) <= 23 && sameFamily(p.group, g); });
 list.forEach(function (p) {
 p.sameGroup = p.group === g;
 p.current = p.mentor === String(coachName);
@@ -42519,13 +42543,16 @@ if (cur && cur.playerId === String(p.id)) return { ok: false, msg: '이미 이 �
 if (!(num(p.age, 99) <= 23)) {
 return { ok: false, msg: '멘토링 대상은 23세 이하 유망주입니다' };
 }
+if (!sameFamily(group(p.pos), group(coach.pos))) {
+return { ok: false, msg: familyMsg(coach.pos) };
+}
 
 if (cur) {
 cur.status = 'done';
 cur.endedYear = year();
 cur.endWhy = '대상 변경';
 const old = byId(cur.playerId);
-if (old && old.successorMentor === coach.name) { delete old.successorMentor; delete old.successorSince; delete old.successorWeak; }
+if (old && old.successorMentor === coach.name) clearSuccessor(old, coach.name);
 }
 
 const ovrBefore = num(p.ovr);
@@ -42576,7 +42603,7 @@ cur.endedYear = year();
 cur.endWhy = '연결 해제';
 const p = byId(cur.playerId);
 if (p) {
-if (p.successorMentor === coachName) { delete p.successorMentor; delete p.successorSince; delete p.successorWeak; }
+if (p.successorMentor === coachName) clearSuccessor(p, coachName);
 const back = num(cur.potAfter) - num(cur.potBefore);
 if (back > 0) p.pot = Math.max(num(p.ovr), num(p.pot) - back);
 }
@@ -42587,19 +42614,24 @@ return { ok: true, coach: String(coachName), player: cur.playerName };
 function tick() {
 const s = S();
 const v = ensure();
-if (!s || !v) return { grown: 0 };
-let grown = 0, changed = false;
+if (!s || !v) return { grown: 0, expired: 0 };
+let grown = 0, expired = 0, changed = false;
+const done = function (l, why, p) {
+l.status = 'done'; l.endedYear = year(); l.endWhy = why;
+clearSuccessor(p, l.coach);
+expired++; changed = true;
+};
+const graduate = function (l, p) {
+if (num(p.age, 99) >= 24) { done(l, '만 24세 졸업', p); return true; }
+if (num(p.ovr) >= num(p.pot, num(p.ovr))) { done(l, '잠재력 도달 졸업', p); return true; }
+return false;
+};
 (v.links || []).forEach(function (l) {
 if (!l || l.status !== 'active') return;
 const p = byId(l.playerId);
-if (!p || p.retired) {
-l.status = 'done'; l.endedYear = year(); l.endWhy = '선수 은퇴·이적';
-changed = true; return;
-}
-if (num(l.seasons) >= MAX_SEASONS) {
-l.status = 'done'; l.endedYear = year(); l.endWhy = MAX_SEASONS + '시즌 완료';
-changed = true; return;
-}
+if (!p || p.retired) { done(l, '선수 은퇴·이적', p); return; }
+if (num(l.seasons) >= MAX_SEASONS) { done(l, MAX_SEASONS + '시즌 완료', p); return; }
+if (graduate(l, p)) return;
 if (year() > num(l.appliedYear)) {
 const before = num(p.ovr);
 if (before < num(p.pot, before)) {
@@ -42613,11 +42645,36 @@ if (!Array.isArray(l.history)) l.history = [];
 l.history.push({ year: year(), ovr: num(p.ovr), gain: num(p.ovr) - before, note: '시즌 성장' });
 if (l.history.length > 8) l.history = l.history.slice(-8);
 grown++; changed = true;
+if (num(l.seasons) >= MAX_SEASONS) { done(l, MAX_SEASONS + '시즌 완료', p); return; }
+if (num(p.ovr) >= num(p.pot, num(p.ovr))) done(l, '잠재력 도달 졸업', p);
 }
 });
 if (changed) save();
-return { grown: grown };
+return { grown: grown, expired: expired };
 }
+
+let hookedNext = false;
+function hookNextSeason() {
+try {
+if (hookedNext) return false;
+const g = G();
+if (!g || typeof g.nextSeason !== 'function' || g.nextSeason._v152) return false;
+const raw = g.nextSeason;
+const w = function () {
+const r = raw.apply(g, arguments);
+try {
+const api = window.DG_V152;
+if (r && r.ok && api && typeof api.tick === 'function') api.tick();
+} catch (e) { }
+return r;
+};
+w._v152 = true; w.__raw = raw;
+g.nextSeason = w;
+hookedNext = true;
+return true;
+} catch (e) { return false; }
+}
+hookNextSeason();
 
 function lineage() {
 const v = ensure();
@@ -42675,6 +42732,7 @@ return { bad: bad, total: (v.links || []).length, active: (v.links || []).filter
 window.DG_V152 = {
 VERSION: VERSION, WEAK: WEAK, MAX_SEASONS: MAX_SEASONS,
 ensure: ensure, year: year, round: round, group: group, weakOf: weakOf,
+sameFamily: sameFamily, familyOf: familyOf,
 retiredPool: retiredPool, coachOf: coachOf, protegees: protegees,
 activeLink: activeLink, linkOf: linkOf,
 appoint: appoint, release: release, tick: tick, lineage: lineage, audit: audit
@@ -44805,7 +44863,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.1';
+const VERSION = '1.8.6.2';
 const EXPORT_MAX = 40;
 
 const OFF = {
@@ -45786,7 +45844,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.8.6.1';
+const VERSION = '1.8.6.2';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -46022,7 +46080,7 @@ scoutResult:[{"id":"scout_result_01","o":"good","t":"쇼케이스 성공! {name}
 /* ===== v170.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.1';
+const VERSION = '1.8.6.2';
 const P = window.DG_V170_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const O = () => { try { return window.DG_V9O || null; } catch (e) { return null; } };
@@ -46888,7 +46946,7 @@ window.DG_V180_PHRASES={"studyReport":[{"id":"study_01","result":"great","label"
 /* ===== v180.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.1';
+const VERSION = '1.8.6.2';
 const P = window.DG_V180_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V165 = () => { try { return window.DG_V165 || null; } catch (e) { return null; } };
@@ -48065,7 +48123,7 @@ install: install, boot: boot, ensure: ensure, hasAll: hasAll, _wrap: wrap
 /* ===== v184.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.1';
+const VERSION = '1.8.6.2';
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V180 = () => { try { return window.DG_V180 || null; } catch (e) { return null; } };
 const D3 = () => { try { return window.DG_DATA_V3 || null; } catch (e) { return null; } };
@@ -64534,10 +64592,11 @@ if (!l) { toast('레전드를 찾을 수 없습니다', true); return; }
 const cands = v9try(() => G5.mentorCandidates(legendId), []) || [];
 const cur = cands.find(c => c.current) || null;
 const grp = cur ? cur.group : v9Group(l.pos);
+const gkOnly = v9Group(l.pos) === 'GK';
 openModal(`
       <div class="eyebrow">LEGEND MENTORING · ${esc(l.name)}</div>
       <h2 style="margin-top:3px;font-size:19px">멘토링 대상 ${cur ? '변경' : '선택'}</h2>
-      <div class="v9mp-lead">23세 이하 유망주 <b>${cands.length}명</b><span>같은 포지션 계열(${MENTOR_GRP[grp] || grp}) 우선</span></div>
+      <div class="v9mp-lead">23세 이하 유망주 <b>${cands.length}명</b><span>${gkOnly ? 'GK 멘토 → GK 유망주만' : '필드 멘토 → 필드플레이어 유망주만'}</span></div>
       ${cur ? `<div class="v9mp-cur"><span>현재</span><b>${esc(cur.name)}</b><i>${esc(cur.pos)} · ${cur.age}세 · OVR ${cur.ovr} · 잠재 ${cur.pot}</i></div>` : ''}
       <div class="v9mp-list" data-v92="mentor-list">${cands.length ? cands.map(c => `
         <button type="button" class="v9mp-row${c.current ? ' on' : ''}${c.sameGroup ? ' sg' : ''}" data-act="v9-mentor-pick" data-id="${esc(legendId)}" data-p="${esc(c.id)}">
@@ -64545,7 +64604,7 @@ openModal(`
           <span class="tx"><b>${esc(c.name)}</b>
             <span>${esc(c.pos)} · ${c.age}세 · 잠재 ${c.pot}${c.inXI ? ' · 주전' : ''}${c.youth ? ' · 유스' : ''}</span></span>
           <span class="go">${c.current ? '현재 ✓' : '선택'}</span>
-        </button>`).join('') : '<div class="v9-note">멘토링할 23세 이하 유망주가 없습니다 — 유스 콜업으로 23세 이하 인원을 채우세요.</div>'}</div>
+        </button>`).join('') : (gkOnly ? '<div class="v9-note">멘토링할 23세 이하 GK 유망주가 없습니다 — GK 유스 콜업으로 23세 이하 골키퍼를 채우세요.</div>' : '<div class="v9-note">멘토링할 23세 이하 유망주가 없습니다 — 유스 콜업으로 23세 이하 인원을 채우세요.</div>')}</div>
       <div class="v9mp-foot">바꾸면 이전 유망주의 멘토 연결과 잠재 +1은 회수되고, 고른 유망주가 잠재 +1 · 사기 +10을 받습니다.</div>
       <div class="btn-row" style="margin-top:10px"><button class="btn ghost" data-act="close">닫기</button></div>`);
 }
@@ -70486,9 +70545,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.8.6.1';
+return '1.8.6.2';
 }
-const V150_UI = '1.8.6.1';
+const V150_UI = '1.8.6.2';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -71463,11 +71522,16 @@ return `<button type="button" class="v152-li" data-v152="go" data-go="${esc(it.a
 
 function v152LinkRow(l) {
 const on = l.status === 'active';
+const max = v152Num((window.DG_V152 && DG_V152.MAX_SEASONS), 2) || 2;
+const sd = Math.min(v152Num(l.seasons), max);
+const sTxt = on ? (sd + '/' + max + '시즌')
+: (l.endWhy === max + '시즌 완료' ? max + '/' + max + '시즌 완료' : (sd ? sd + '/' + max + '시즌' : ''));
+const whyTxt = (!on && l.endWhy && l.endWhy !== max + '시즌 완료') ? ' · ' + esc(l.endWhy) : '';
 return `<div class="v152-lk${on ? ' on' : ''}" data-v152="link">
       <div class="h"><b>${esc(l.coach)}</b><i>${esc(l.coachPos || '-')} · ${esc(l.coachRole || '은퇴 선수')}</i>
         <span class="ar">→</span><b>${esc(l.playerName)}</b><i>${esc(l.playerPos || '-')} · ${l.age}세</i>
         <em class="${on ? 'on' : ''}">${on ? '진행' : '종료'}</em></div>
-      <div class="g">잠재 ${l.potBefore}→${l.potAfter} · ${esc(l.weak)} +1 · OVR ${l.ovrBefore}→${l.ovrAfter} · ${l.year}${l.seasons ? ' · ' + l.seasons + '시즌' : ''}${!on && l.endedYear ? ' · ' + l.endedYear + ' 종료' : ''}</div>
+      <div class="g">잠재 ${l.potBefore}→${l.potAfter} · ${esc(l.weak)} +1 · OVR ${l.ovrBefore}→${l.ovrAfter} · ${l.year}${sTxt ? ' · ' + sTxt : ''}${!on && l.endedYear ? ' · ' + l.endedYear + ' 종료' : ''}${whyTxt}</div>
     </div>`;
 }
 
@@ -71501,7 +71565,7 @@ return `<div class="v152-lin" data-v152="lineage">
       ${pool.length ? shown.map(v152CoachRow).join('')
 : '<div class="v152-empty">아직 은퇴 선수가 없습니다 — 시즌을 마치면 은퇴 선수가 코치·멘토로 남아 다음 세대를 맡습니다.</div>'}
       ${pool.length > shown.length ? `<div class="v152-more">${pool.length - shown.length}명 더 있습니다 — 연결된 멘토부터 위에 표시</div>` : ''}
-      <div class="v152-foot">멘토를 임명하면 제자의 잠재 +1 · OVR +1 · 약점(결정력 등) +1 · 사기 +6. 시즌이 바뀔 때마다 1회 더 성장하고 최대 3시즌 이어집니다.</div>
+      <div class="v152-foot">멘토를 임명하면 제자의 잠재 +1 · OVR +1 · 약점(결정력 등) +1 · 사기 +6. 시즌이 바뀔 때마다 1회 더 성장하고 최대 2시즌 이어지며, 잠재력에 도달하거나 만 24세가 되면 자동 졸업합니다.</div>
     </div>`;
 }
 
@@ -71567,17 +71631,20 @@ cur = pl ? { id: String(pl.id), name: pl.name, pos: pl.pos, age: pl.age, ovr: pl
 }
 }
 const weak = api.weakOf(coach.pos);
+const gkOnly = api.group(coach.pos) === 'GK';
+const linkCur = api.activeLink ? api.activeLink(coachName) : null;
+const maxS = v152Num(api.MAX_SEASONS, 2) || 2;
 openSheet(`<div class="v152-sh"><b>${esc(coach.name)} 멘토 계승</b>
         <button type="button" class="x" data-act="close" aria-label="닫기">✕</button></div>
-      <div class="v152-note">${esc(coach.pos || '-')} · ${esc(coach.role)} — 제자 후보 <b>${cands.length}명</b>.
-        잠재 +1 · OVR +1 · 제자 포지션 약점 +1 · 사기 +6, 시즌마다 1회 더(최대 3시즌).</div>
-      ${cur ? `<div class="v152-cur"><span>현재 제자</span><b>${esc(cur.name)}</b><i>${esc(cur.pos)} · ${cur.age}세 · OVR ${cur.ovr} · 잠재 ${cur.pot}</i></div>` : ''}
+      <div class="v152-note">${esc(coach.pos || '-')} · ${esc(coach.role)} — ${gkOnly ? 'GK 멘토 · GK 유망주만' : '필드 멘토 · 필드플레이어 유망주만'} · 제자 후보 <b>${cands.length}명</b>.
+        잠재 +1 · OVR +1 · 제자 포지션 약점 +1 · 사기 +6, 시즌마다 1회 더(최대 2시즌 · 잠재력 도달·만 24세 자동 졸업).</div>
+      ${cur ? `<div class="v152-cur"><span>현재 제자</span><b>${esc(cur.name)}</b><i>${esc(cur.pos)} · ${cur.age}세 · OVR ${cur.ovr} · 잠재 ${cur.pot}${linkCur && linkCur.status === 'active' ? ' · ' + Math.min(v152Num(linkCur.seasons), maxS) + '/' + maxS + '시즌' : ''}</i></div>` : ''}
       <div class="v152-list">${cands.length ? cands.map(function (c) {
 return `<button type="button" class="v152-li" data-v152="do" data-coach="${esc(coach.name)}" data-p="${esc(c.id)}">
           <span class="ovr">${Math.round(v152Num(c.ovr))}<em>OVR</em></span>
           <span class="tx"><b>${esc(c.name)}</b><span>${esc(c.pos)} · ${c.age}세 · 잠재 ${c.pot}${c.inXI ? ' · 주전' : ''}${c.youth ? ' · 유스' : ''} · ${esc(api.weakOf(c.pos))} +1</span></span>
           <span class="go">${c.current ? '현재 ✓' : '연결'}</span></button>`;
-}).join('') : '<div class="v152-empty v152-noyouth">멘토로 연결할 23세 이하 유망주가 없습니다 — 유스 콜업으로 23세 이하 인원을 채우세요.</div>'}</div>
+}).join('') : `<div class="v152-empty v152-noyouth">${gkOnly ? '멘토로 연결할 23세 이하 GK 유망주가 없습니다 — GK 유스 콜업으로 23세 이하 골키퍼를 채우세요.' : '멘토로 연결할 23세 이하 필드플레이어 유망주가 없습니다 — 유스 콜업으로 23세 이하 인원을 채우세요.'}</div>`}</div>
       ${cur ? `<button type="button" class="v152-close" data-act="v152-release" data-id="${esc(coach.name)}">연결 해제</button>` : ''}
       <button type="button" class="v152-close" data-act="close">닫기</button>`);
 }
@@ -72526,7 +72593,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.8.6.1',
+version: (V165 && V165.VERSION) || '1.8.6.2',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -72534,7 +72601,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.8.6.1';
+const V1611_MARK = '1.8.6.2';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -73199,7 +73266,7 @@ function v170Pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
 function v170Mega() { try { return (V170 && V170.pending) ? V170.pending() : null; } catch (e) { return null; } }
 function v170Scout() { try { return (V170 && V170.scout) ? V170.scout() : null; } catch (e) { return null; } }
 function v170FavUsed() { const s = v170S(); const v = V170 && V170.state ? V170.state() : null; return !!(s && v && Number(v.favYear) === Number(s.year)); }
-function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.1'; }
+function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.2'; }
 
 function v170MegaCard() {
 const o = v170Mega(), s = v170S();
@@ -73471,7 +73538,7 @@ function v180S() { try { return G.S; } catch (e) { return null; } }
 function v180Eok(n) { try { return G.eok(n); } catch (e) { return (Math.round((Number(n) || 0) * 10) / 10) + '억'; } }
 function v180Info() { try { return (V180 && V180.legacyInfo) ? V180.legacyInfo() : null; } catch (e) { return null; } }
 function v180State() { try { return (V180 && V180.state) ? V180.state() : null; } catch (e) { return null; } }
-function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.1'; }
+function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.2'; }
 function v180Flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 function v180PosOf(r) { return String((r && (r.pos || (r.snap && r.snap.pos))) || '').trim(); }
 function v180NamePos(r) { const p = v180PosOf(r); return esc(r && r.name || '') + (p ? ' · ' + esc(p) : ''); }
@@ -74009,7 +74076,7 @@ reports: function () { return v180Reports().map(function (r) { return { id: r.id
 
 const V184 = window.DG_V184 || null;
 
-function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.1'; }
+function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.2'; }
 function v184GoNegotiate() { try { go('negotiate'); } catch (e) { try { UI.route = 'negotiate'; render(); } catch (e2) { } } }
 
 document.addEventListener('click', function (e) {
@@ -74043,7 +74110,7 @@ hire: function (name) { try { return V184 ? V184.hireLineage(name) : null; } cat
 };
 } catch (e) { }
 
-const V186_VER = '1.8.6.1';
+const V186_VER = '1.8.6.2';
 UI.v186 = UI.v186 || { active: false, stopReq: false, results: [], last: null, seenSummer: 0, base: {} };
 
 function v186S() { try { return DG_GAME.S; } catch (e) { return null; } }
