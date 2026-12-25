@@ -6522,6 +6522,24 @@ background:rgba(255,255,255,.03);min-width:0;font-size:11px;font-weight:800;colo
 .v7-cand .nm span{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.38;word-break:keep-all;overflow-wrap:anywhere}
 .v7-cand.v184-lineage-row{border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.06)}
 .v7-cand .nm span.v184-from{color:#9CC4AC;font-weight:700}
+/* ===== styles_v186.css ===== */
+.v186-skip{background:linear-gradient(180deg,#1F5E46,#174534)!important;border:1px solid #E7C672!important;color:#F4E3AF!important}
+.v186-skip b{color:#F2DC96!important}
+.v186-skip span{color:#BFD5C8!important}
+.v186-skipbar{position:fixed;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:950;
+display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;
+background:#10281F;border:1px solid #E7C672;box-shadow:0 8px 24px rgba(0,0,0,.45);color:#F4E3AF;
+font-size:12px;line-height:1.25}
+.v186-skipbar .dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#F2DC96;animation:v186Pulse 1s infinite alternate}
+.v186-skipbar b{flex:0 0 auto;font-size:12px;color:#F2DC96;font-weight:800}
+.v186-skipbar em{flex:1 1 auto;min-width:0;font-style:normal;color:#CFE2D7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v186-skipbar .v186-stop{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:10px;border:1px solid #9FB8AA;
+background:#1A3A2E;color:#F4E3AF;font-size:12px;font-weight:800;touch-action:manipulation}
+@keyframes v186Pulse{from{opacity:.35}to{opacity:1}}
+.v186-sum{display:flex;align-items:center;gap:8px;margin:6px 0 2px;padding:8px 11px;border-radius:12px;
+background:#14332A;border:1px solid rgba(231,198,114,.45);font-size:11.5px;line-height:1.3;color:#CFE2D7}
+.v186-sum b{flex:0 0 auto;color:#F2DC96;font-size:11.5px;font-weight:800}
+.v186-sum span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 
 </style>
 <style data-dakgong-fonts>
@@ -29206,7 +29224,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.8.5', state, boot, install,
+VERSION, DISPLAY: '1.8.6', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -44788,7 +44806,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const EXPORT_MAX = 40;
 
 const OFF = {
@@ -45769,7 +45787,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -45993,7 +46011,7 @@ window.DG_V1613 = { VERSION: VERSION, CAPS: CAPS, diet: diet, install: install, 
 
 /* ===== v170_phrases.js ===== */
 window.DG_V170_PHRASES={
-wire:[{"id":"wire_goal_01","s":"goal","t":"[{league}] {name}, {club}서 {stat} 폭발! 에버그린 \"우리 애가 저기서?!\" 🔥"},{"id":"wire_goal_02","s":"goal","t":"[{league}] {name}의 왼발이 터졌다 — {club} 원정서 {stat}! 전주성 알림 울림 ⚽"},{"id":"wire_goal_03","s":"goal","t":"속보 — [{league}] {name}, {club}서 {stat} 작렬! 에버그린 게시판 3초 만에 불탔습니다 🔥"},{"id":"wire_goal_04","s":"goal","t":"[{league}] {name}, 오늘도 골문을 열었다 — {club} 소속 {stat} 기록 💚"},{"id":"wire_assist_01","s":"assist","t":"[{league}] {name}, {club}서 {stat} 도움 폭격! \"패스 한 방이 예술이다\" 🎯"},{"id":"wire_assist_02","s":"assist","t":"[{league}] {name}, 킬패스로 {stat} 적립 — {club} 공격진이 달리기 시작했다 👟"},{"id":"wire_multi_01","s":"multiGoal","t":"[{league}] {name}, 해트트릭급 원맨쇼! {club}서 {stat} — 전주성 출신은 다릅니다 🎩"},{"id":"wire_multi_02","s":"multiGoal","t":"[단독] {league} {club} {name}, {stat}. 에버그린 \"저놈은 우리 유스다!\" 🤯"},{"id":"wire_mom_01","s":"mom","t":"[{league}] {name}, {club}서 MOM 등극! {stat} — 현지 매체도 난리 📈"},{"id":"wire_mom_02","s":"mom","t":"[{league}] {name}, 이번 라운드 베스트 XI 선정 — {club}서 {stat} 맹활약 ⭐"},{"id":"wire_mom_03","s":"mom","t":"[{league}] {name} 평점 폭발! {club} 경기 {stat} — \"전북이 키운 보석\" 🏅"},{"id":"wire_return_01","s":"injuryReturn","t":"[{league}] {name}, 부상 딛고 {club} 복귀전! {stat} 기록하며 건재 과시 💪"},{"id":"wire_return_02","s":"injuryReturn","t":"[{league}] {name}, 긴 터널 끝에 그라운드 복귀 — {club}서 {stat}. 전주성도 안도 🌱"},{"id":"wire_rumor_01","s":"transferRumor","t":"[루머] {league} 빅클럽, {club} {name} 영입 검토 — 몸값 급등에 에버그린 \"우리 애를?\" 👀"},{"id":"wire_rumor_02","s":"transferRumor","t":"[{league}] {name}, {club} 핵심으로 떠올라 빅클럽 관심 집중 — 이적설에 전주성 술렁 💚"},{"id":"wire_rumor_03","s":"transferRumor","t":"속보 — {league} 명문, {name}에게 러브콜 — {club} \"품지 않겠다\" 🤝"},{"id":"wire_trophy_01","s":"trophy","t":"[{league}] {name}, {club}에서 리그 우승 합작! {stat} — 전주성 출신 챔피언 등극 🏆"},{"id":"wire_trophy_02","s":"trophy","t":"[{league}] {name}, 컵 대회 결승서 {stat} 활약! {club} 우승 트로피에 입 맞추다 🏆"},{"id":"wire_trophy_03","s":"trophy","t":"[{league}] {name}, 유럽대항전서 {stat}! {club} 유니폼 입고 빅매치 원맨쇼 🌍"},{"id":"wire_debut_01","s":"debut","t":"[{league}] {name}, {club} 데뷔전서 {stat}! 낯선 무대 첫인상 강렬 ✨"},{"id":"wire_award_01","s":"award","t":"[{league}] {name}, 이 달의 영플레이어 후보 등극 — {club}서 {stat} 🔝"}],
+wire:[{"id":"wire_goal_01","s":"goal","t":"[{league}] {name}, {club}서 {stat} 폭발! 에버그린 \"우리 애가 저기서?!\" 🔥"},{"id":"wire_goal_02","s":"goal","t":"[{league}] {name}의 왼발이 터졌다 — {club} 원정서 {stat}! 전주성 알림 울림 ⚽"},{"id":"wire_goal_03","s":"goal","t":"속보 — [{league}] {name}, {club}서 {stat} 작렬! 에버그린 게시판 3초 만에 불탔습니다 🔥"},{"id":"wire_goal_04","s":"goal","t":"[{league}] {name}, 오늘도 골문을 열었다 — {club} 소속 {stat} 기록 💚"},{"id":"wire_assist_01","s":"assist","t":"[{league}] {name}, {club}서 {stat} 도움 폭격! \"패스 한 방이 예술이다\" 🎯"},{"id":"wire_assist_02","s":"assist","t":"[{league}] {name}, 킬패스로 {stat} 적립 — {club} 공격진이 달리기 시작했다 👟"},{"id":"wire_multi_01","s":"multiGoal","t":"[{league}] {name}, 해트트릭급 원맨쇼! {club}서 {stat} — 전주성 출신은 다릅니다 🎩"},{"id":"wire_multi_02","s":"multiGoal","t":"[단독] {league} {club} {name}, {stat}. 에버그린 \"저놈은 우리 유스다!\" 🤯"},{"id":"wire_mom_01","s":"mom","t":"[{league}] {name}, {club}서 MOM 등극! {stat} — 현지 매체도 난리 📈"},{"id":"wire_mom_02","s":"mom","t":"[{league}] {name}, 이번 라운드 베스트 XI 선정 — {club}서 {stat} 맹활약 ⭐"},{"id":"wire_mom_03","s":"mom","t":"[{league}] {name}, {club} 경기 {stat} 맹활약! — \"전북이 키운 보석\" 🏅"},{"id":"wire_return_01","s":"injuryReturn","t":"[{league}] {name}, 부상 딛고 {club} 복귀전! {stat} 기록하며 건재 과시 💪"},{"id":"wire_return_02","s":"injuryReturn","t":"[{league}] {name}, 긴 터널 끝에 그라운드 복귀 — {club}서 {stat}. 전주성도 안도 🌱"},{"id":"wire_rumor_01","s":"transferRumor","t":"[루머] {league} 빅클럽, {club} {name} 영입 검토 — 몸값 급등에 에버그린 \"우리 애를?\" 👀"},{"id":"wire_rumor_02","s":"transferRumor","t":"[{league}] {name}, {club} 핵심으로 떠올라 빅클럽 관심 집중 — 이적설에 전주성 술렁 💚"},{"id":"wire_rumor_03","s":"transferRumor","t":"속보 — {league} 명문, {name}에게 러브콜 — {club} \"품지 않겠다\" 🤝"},{"id":"wire_trophy_01","s":"trophy","t":"[{league}] {name}, {club}에서 리그 우승 합작! {stat} — 전주성 출신 챔피언 등극 🏆"},{"id":"wire_trophy_02","s":"trophy","t":"[{league}] {name}, 컵 대회 결승서 {stat} 활약! {club} 우승 트로피에 입 맞추다 🏆"},{"id":"wire_trophy_03","s":"trophy","t":"[{league}] {name}, 유럽대항전서 {stat}! {club} 유니폼 입고 빅매치 원맨쇼 🌍"},{"id":"wire_debut_01","s":"debut","t":"[{league}] {name}, {club} 데뷔전서 {stat}! 낯선 무대 첫인상 강렬 ✨"},{"id":"wire_award_01","s":"award","t":"[{league}] {name}, 이 달의 영플레이어 후보 등극 — {club}서 {stat} 🔝"}],
 fanSale:[{"h":"MGB북측","g":"비판","t":"또 팔았다. 유스는 우리 미래라고 했던 말은 어디 갔나."},{"h":"전주성노을","g":"아쉬움","t":"저 애가 N석 앞에서 세리머니하던 게 엊그제 같은데… 아직 마음이 안 놓인다."},{"h":"N석지킴이","g":"자부심","t":"아쉽지만 우리가 키운 애다. 저기 가서도 전주성 이름 울려라."},{"h":"에그눈팅","g":"냉소","t":"셀온은 챙겼지? 나중에 몸값 오르면 단장님 또 혜안 자랑하겠네."},{"h":"완산칠봉","g":"원성","t":"단장 나와라. 유스 농사만 지어 놓고 수확은 남 주는 거냐?"},{"h":"1994버스","g":"응원","t":"울지 마라 유스야. 전주성 관중석은 네 편이었다."},{"h":"초록물결","g":"비판","t":"유스 탈출구만 열어준 꼴이다. 이적료 몇 푼에 팬심을 파는가."},{"h":"덕진호랑이","g":"기대","t":"해외 데뷔전 기사 뜨면 제일 먼저 공유할 사람 나다. 가서 제대로 해라!"}],
 fanStar:[{"h":"전주성노을","g":"자부심","t":"전주성에서 굴린 아이가 유럽에서 골을 넣는다. 이게 우리 팀 자랑이다."},{"h":"N석지킴이","g":"환호","t":"국보 유스 등극! 저 선수는 거품이 아니라 전북이 키운 진짜 금이야."},{"h":"에그눈팅","g":"기대","t":"역수입 언제 하나. 3년 뒤엔 금의환향으로 전주성에 불러들이자."},{"h":"MGB북측","g":"냉소","t":"그럴 줄 알았다. 세계 최고 유스부라고 전국에 광고할 시간이다."},{"h":"매드그린보이스","g":"흥분","t":"우리 애가 저기서?! 저 유니폼 벗고 전주성 초록 유니폼 다시 입는 날을 기다린다."},{"h":"초록물결","g":"자부심","t":"에버그린 입장에선 자랑거리 하나 늘었네. 전북 유스 이름값 제대로 한다."},{"h":"1994버스","g":"감동","t":"전주성 노을 보면서 자란 애가 유럽 노을 아래서 뛰는 거 보니 묘하게 벅차다."},{"h":"완산칠봉","g":"응원","t":"빅클럽 오퍼 오면 어쩌나 싶으면서도, 우리 애 자랑스러운 건 어쩔 수 없다."}],
 fanStay:[{"h":"N석지킴이","g":"환호","t":"역시 전주성의 아들! 외국 돈보다 초록 유니폼을 골랐다."},{"h":"전주성노을","g":"감동","t":"단장이 직접 설득했다는데, 이게 사람 냄새 나는 구단 아니냐."},{"h":"에그눈팅","g":"밈","t":"주급 올려주고 잡았다며? 팬들은 기쁘고 회계는 울고 있겠네 ㅋㅋ"},{"h":"초록물결","g":"충성","t":"끝까지 전주성에서 뛰겠다는 그 한마디에 눈물 날 뻔했다."},{"h":"매드그린보이스","g":"흥분","t":"핵심 잔류 확정! 올 시즌 N석 가서 노래를 세 배로 불러주겠다."},{"h":"덕진호랑이","g":"지지","t":"바이아웃 오른 건 아쉽지만, 우리 품에 남았다는 게 중요하지."},{"h":"MGB북측","g":"냉소","t":"잘 잡았네. 이번엔 끝까지 팔지 말고 우승으로 값 하자."},{"h":"1994버스","g":"자부심","t":"유스가 구단의 미래를 선택했다. 이런 게 전북 DNA다."}],
@@ -46005,7 +46023,7 @@ scoutResult:[{"id":"scout_result_01","o":"good","t":"쇼케이스 성공! {name}
 /* ===== v170.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const P = window.DG_V170_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const O = () => { try { return window.DG_V9O || null; } catch (e) { return null; } };
@@ -46549,35 +46567,37 @@ return { season: season, age: age, ovr: ovr, apps: apps, goals: goals, assists: 
 }
 function statText(perf, pos, mode) {
 const grp = posGroup(pos);
-if (grp === 'GK') return '무실점 ' + perf.clean + '경기 · 평점 ' + perf.rating.toFixed(1);
-if (mode === 'mom') return '평점 ' + perf.rating.toFixed(1) + ' · ' + perf.goals + '골 ' + perf.assists + '도움';
-if (mode === 'assist') return perf.assists + '도움';
-if (mode === 'multi') return '시즌 ' + perf.goals + '골 ' + perf.assists + '도움';
-if (mode === 'trophy') return perf.goals + '골 ' + perf.assists + '도움';
+if (mode === 'rating') return '평점 ' + perf.rating.toFixed(1);
+if (grp === 'GK') return (mode === 'assist' ? (perf.assists + '도움 · ') : '') + '무실점 ' + perf.clean + '경기 · 평점 ' + perf.rating.toFixed(1);
+if (mode === 'assist') return '시즌 ' + perf.assists + '도움';
+if (mode === 'season' || mode === 'multi' || mode === 'trophy' || mode === 'award' || mode === 'mom') return '시즌 ' + perf.goals + '골 ' + perf.assists + '도움';
 return perf.goals + '골 ' + perf.assists + '도움';
 }
 function wireFor(rec, k) {
 const inf = recInfo(rec);
 const perf = perfAt(rec, k);
 const seed = hash('wire170:' + String(rec && rec.perfHash) + ':' + k);
-let sit = 'mom', mode = 'mom';
+let sit = 'mom', mode = 'rating';
 const spot = perf.goals + perf.assists;
 if (perf.injuryReturn) sit = 'injuryReturn';
 else if (perf.debut) sit = 'debut';
 else if (perf.trophy) sit = 'trophy';
 else if (perf.rumor) sit = 'rumor';
-else if (perf.goals >= 15 || (perf.goals >= 5 && perf.assists >= 5)) sit = 'multi';
+else if (perf.goals >= 15 || (perf.goals >= 5 && perf.assists >= 5)) { sit = 'multi'; mode = 'season'; }
 else if (perf.assists >= 8 && perf.assists > perf.goals) { sit = 'assist'; mode = 'assist'; }
-else if (perf.goals >= 4) { sit = 'goal'; mode = 'goal'; }
+else if (perf.goals >= 4) { sit = 'goal'; mode = 'season'; }
 else if (perf.rating >= 7.5) sit = 'mom';
-else if (perf.award) sit = 'award';
-else sit = spot >= 2 ? 'goal' : 'mom';
-let arr = (P.wire || []).filter(function (x) { return x.s === sit; });
+else if (perf.award) { sit = 'award'; mode = 'season'; }
+else { sit = spot >= 2 ? 'goal' : 'mom'; if (sit === 'goal') mode = 'season'; }
+if (sit === 'trophy' || sit === 'rumor') mode = 'season';
+const sitKey = sit === 'multi' ? 'multiGoal' : sit === 'rumor' ? 'transferRumor' : sit;
+let arr = (P.wire || []).filter(function (x) { return x.s === sitKey; });
+if (!arr.length) arr = (P.wire || []).filter(function (x) { return x.s === 'mom'; });
 if (!arr.length) arr = P.wire || [];
 const tpl = pick(arr, seed);
 const stat = statText(perf, inf.pos, mode);
 const line = tpl ? fill(tpl.t, { name: inf.name, club: inf.club, league: inf.league, stat: stat }) : (inf.name + ' — ' + stat);
-return { id: tpl ? tpl.id : '', situation: sit, line: line, perf: perf, stat: stat, rec: rec };
+return { id: tpl ? tpl.id : '', situation: sit, line: line, perf: perf, stat: stat, mode: mode, rec: rec };
 }
 function retireYearOf(rec) {
 const inf = recInfo(rec);
@@ -46647,7 +46667,9 @@ publish('overseas', '속보', '에버그린 해외통신 — ' + w0.rec.name + '
 w0.line + (top[1] ? ' / ' + top[1].line : '') + ' / 팬심 +' + fansAdd + (budgetAdd ? ' · 스폰서 보너스 +' + budgetAdd + '억' : '') + ' · 리그 위상 ' + pres + '.',
 fanLines);
 top.slice(1).forEach(function (w) {
-try { if (G().addNews) G().addNews('official', { player: w.rec.name, from: w.rec.club, fee: w.stat, wage: '', years: '', num: '', pos: w.rec.pos, oppId: null }); } catch (e) { }
+try {
+publish('overseas', '해외통신', '에버그린 해외통신 — ' + w.rec.name + ', ' + w.rec.club + '서 ' + w.stat, w.line, []);
+} catch (e) { }
 });
 const res = { year: y, season: y - 1, count: top.length, top: w0.line, fans: fansAdd, board: boardAdd, budget: budgetAdd, prestige: pres };
 v.egLast = { year: y, id: w0.rec.id, k: y - 1 - recInfo(w0.rec).season, fans: fansAdd, budget: budgetAdd };
@@ -46867,7 +46889,7 @@ window.DG_V180_PHRASES={"studyReport":[{"id":"study_01","result":"great","label"
 /* ===== v180.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const P = window.DG_V180_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V165 = () => { try { return window.DG_V165 || null; } catch (e) { return null; } };
@@ -48044,7 +48066,7 @@ install: install, boot: boot, ensure: ensure, hasAll: hasAll, _wrap: wrap
 /* ===== v184.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.5';
+const VERSION = '1.8.6';
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V180 = () => { try { return window.DG_V180 || null; } catch (e) { return null; } };
 const D3 = () => { try { return window.DG_DATA_V3 || null; } catch (e) { return null; } };
@@ -48488,7 +48510,7 @@ hireLineage: hireLineage, poolSummary: poolSummary, genToManager: genToManager
 };
 })();
 
-/* ===== ui.js + ui_v04_block.js + ui_v05_block.js + ui_v06_block.js + ui_v07_block.js + ui_v08_block.js + ui_v082_block.js + ui_v083_block.js + ui_v084_block.js + ui_v09_block.js + ui_v09_trade.js + ui_v09_overseas.js + ui_v09_military.js + ui_v09_locker.js + ui_v09_manager.js + ui_v0997.js + ui_v101.js + ui_v105.js + ui_v106.js + ui_v110.js + ui_v112.js + ui_v120.js + ui_v130.js + ui_v131.js + ui_v1311.js + ui_v1312.js + ui_v150.js + ui_v152.js + ui_v157.js + ui_v162.js + ui_v164.js + ui_v165.js + ui_v1611.js + ui_v170.js + ui_v180.js + ui_v184.js ===== */
+/* ===== ui.js + ui_v04_block.js + ui_v05_block.js + ui_v06_block.js + ui_v07_block.js + ui_v08_block.js + ui_v082_block.js + ui_v083_block.js + ui_v084_block.js + ui_v09_block.js + ui_v09_trade.js + ui_v09_overseas.js + ui_v09_military.js + ui_v09_locker.js + ui_v09_manager.js + ui_v0997.js + ui_v101.js + ui_v105.js + ui_v106.js + ui_v110.js + ui_v112.js + ui_v120.js + ui_v130.js + ui_v131.js + ui_v1311.js + ui_v1312.js + ui_v150.js + ui_v152.js + ui_v157.js + ui_v162.js + ui_v164.js + ui_v165.js + ui_v1611.js + ui_v170.js + ui_v180.js + ui_v184.js + ui_v186.js ===== */
 /* =====================================================================
    전북 현대 — UI
    ===================================================================== */
@@ -58123,11 +58145,17 @@ info: G5.roundInfo(fx.r), live: false, stage: fx.stage
 };
 }
 
+function v7Year() {
+const s = s5();
+const y = Number(s && s.year);
+return (y >= 2000) ? y : 2026;
+}
 function v7Dday() {
 const fx = v7Fx();
 if (!fx) return null;
 const info = fx.info;
-const D = (m, d) => new Date(2026, m - 1, d).getTime();
+const yr = v7Year();
+const D = (m, d) => new Date(yr, m - 1, d).getTime();
 const target = D(info.month, info.day);
 const prev = info.r > 1 ? G5.roundInfo(info.r - 1) : null;
 const today = prev ? D(prev.month, prev.day) + 4 * 86400000 : target - 3 * 86400000;
@@ -58135,7 +58163,7 @@ const n = Math.round((target - today) / 86400000);
 return Math.max(1, Math.min(30, n || 1));
 }
 function v7DateLine(info) {
-const dow = ['일', '월', '화', '수', '목', '금', '토'][new Date(2026, info.month - 1, info.day).getDay()];
+const dow = ['일', '월', '화', '수', '목', '금', '토'][new Date(v7Year(), info.month - 1, info.day).getDay()];
 const kick = (info.month >= 6 && info.month <= 8) ? '19:30' : '16:30';
 return info.month + '.' + String(info.day).padStart(2, '0') + ' (' + dow + ') ' + kick;
 }
@@ -62217,7 +62245,9 @@ const fx = v7Fx();
 const base = fx && fx.info ? fx.info : info;
 if (!base) return { md: '', dow: '' };
 const dd = new Date((s && s.year) || 2026, (base.month || 1) - 1, base.day || 1);
-dd.setDate(dd.getDate() - 4);
+let gap = 4;
+try { const dd0 = v7Dday(); if (dd0) gap = dd0; } catch (e) { }
+dd.setDate(dd.getDate() - gap);
 return {
 md: (dd.getMonth() + 1) + '.' + String(dd.getDate()).padStart(2, '0'),
 dow: '일월화수목금토'[dd.getDay()] + '요일'
@@ -70457,9 +70487,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.8.5';
+return '1.8.6';
 }
-const V150_UI = '1.8.5';
+const V150_UI = '1.8.6';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -72497,7 +72527,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.8.5',
+version: (V165 && V165.VERSION) || '1.8.6',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -72505,7 +72535,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.8.5';
+const V1611_MARK = '1.8.6';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -73170,7 +73200,7 @@ function v170Pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
 function v170Mega() { try { return (V170 && V170.pending) ? V170.pending() : null; } catch (e) { return null; } }
 function v170Scout() { try { return (V170 && V170.scout) ? V170.scout() : null; } catch (e) { return null; } }
 function v170FavUsed() { const s = v170S(); const v = V170 && V170.state ? V170.state() : null; return !!(s && v && Number(v.favYear) === Number(s.year)); }
-function v170Ver() { return (V170 && V170.VERSION) || '1.8.5'; }
+function v170Ver() { return (V170 && V170.VERSION) || '1.8.6'; }
 
 function v170MegaCard() {
 const o = v170Mega(), s = v170S();
@@ -73442,7 +73472,7 @@ function v180S() { try { return G.S; } catch (e) { return null; } }
 function v180Eok(n) { try { return G.eok(n); } catch (e) { return (Math.round((Number(n) || 0) * 10) / 10) + '억'; } }
 function v180Info() { try { return (V180 && V180.legacyInfo) ? V180.legacyInfo() : null; } catch (e) { return null; } }
 function v180State() { try { return (V180 && V180.state) ? V180.state() : null; } catch (e) { return null; } }
-function v180Ver() { return (V180 && V180.VERSION) || '1.8.5'; }
+function v180Ver() { return (V180 && V180.VERSION) || '1.8.6'; }
 function v180Flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 function v180PosOf(r) { return String((r && (r.pos || (r.snap && r.snap.pos))) || '').trim(); }
 function v180NamePos(r) { const p = v180PosOf(r); return esc(r && r.name || '') + (p ? ' · ' + esc(p) : ''); }
@@ -73505,6 +73535,10 @@ const s = v180S(), v = v180State();
 const d = v && v.derby;
 if (!s || !d) return null;
 if (Number(d.year) !== Number(s.year)) return null;
+if (d.stage === 'post') {
+const cur = Number(s.season && s.season.round) || 0;
+if (cur - Number(d.round) >= 2) return null;
+}
 return d;
 }
 function v180DerbyCard() {
@@ -73976,7 +74010,7 @@ reports: function () { return v180Reports().map(function (r) { return { id: r.id
 
 const V184 = window.DG_V184 || null;
 
-function v184Ver() { return (V184 && V184.VERSION) || '1.8.5'; }
+function v184Ver() { return (V184 && V184.VERSION) || '1.8.6'; }
 function v184GoNegotiate() { try { go('negotiate'); } catch (e) { try { UI.route = 'negotiate'; render(); } catch (e2) { } } }
 
 document.addEventListener('click', function (e) {
@@ -74009,6 +74043,304 @@ pool: function () { try { return V184 ? V184.poolSummary() : []; } catch (e) { r
 hire: function (name) { try { return V184 ? V184.hireLineage(name) : null; } catch (e) { return null; } }
 };
 } catch (e) { }
+
+const V186_VER = '1.8.6';
+UI.v186 = UI.v186 || { active: false, stopReq: false, results: [], last: null, seenSummer: 0, base: {} };
+
+function v186S() { try { return DG_GAME.S; } catch (e) { return null; } }
+function v186Try(fn, d) { try { const r = fn(); return r == null ? d : r; } catch (e) { return d; } }
+function v186Now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+function v186Num(n, d) { const v = Number(n); return isFinite(v) ? v : (d || 0); }
+
+function v186PendingList(sArg) {
+const s = sArg || v186S();
+const out = [];
+if (!s) return out;
+const ev = s.events || {};
+if (ev.youth && !ev.doneYouth) out.push({ id: 'event', key: 'youth:' + ((ev.youth && ev.youth.name) || ''), title: '유스 잠재력 폭발 · ' + ((ev.youth && ev.youth.name) || ''), desc: '콜업 결정' });
+if (ev.offer && !ev.doneOffer) out.push({ id: 'offer', key: 'offer:' + ((ev.offer && ev.offer.name) || '') + ':' + ((ev.offer && ev.offer.club) || ''), title: '빅클럽 오퍼 · ' + ((ev.offer && ev.offer.name) || ''), desc: (ev.offer && ev.offer.club) || '오퍼 결정' });
+const mega = v186Try(function () { return (window.DG_V170 && DG_V170.pending) ? DG_V170.pending() : null; }, null);
+if (mega && mega.player) out.push({ id: 'offer', key: 'mega:' + (mega.player.name || '') + ':' + (mega.club || ''), title: '거상 프로젝트 · ' + (mega.player.name || ''), desc: '유스 해외 오퍼 결정' });
+const ov = v186Try(function () { return (window.DG_V9O && DG_V9O.pending) ? DG_V9O.pending() : null; }, null);
+if (ov) out.push({ id: 'offer', key: 'ov:' + (ov.kind || '') + ':' + ((ov.player && ov.player.name) || ''), title: (ov.kind === 'buyout' ? '바이아웃 · ' : '해외 오퍼 · ') + ((ov.player && ov.player.name) || ''), desc: '오퍼 결정' });
+const emg = v186Try(function () { return (window.DG_V157 && DG_V157.pending) ? DG_V157.pending() : null; }, null);
+if (emg) out.push({ id: 'offer', key: 'emg:' + ((emg.gem && emg.gem.name) || ''), title: '긴급 대체 원석 · ' + ((emg.gem && emg.gem.pos) || '') + ' ' + ((emg.gem && emg.gem.name) || ''), desc: '영입 결정' });
+const mo = v186Try(function () { return (window.DG_V9G && DG_V9G.pending) ? DG_V9G.pending() : null; }, null);
+if (mo) out.push({ id: 'offer', key: 'mgr:' + (mo.kind || '') + ':' + (mo.name || ''), title: (mo.kind === 'national' ? '국대 제안 · ' : '감독 영입 제안 · ') + (mo.name || ''), desc: '제안 결정' });
+const inc = v186Try(function () { return v9IncomingPeek(); }, null);
+if (inc) out.push({ id: 'offer', key: 'in:' + ((inc.club && inc.club.name) || '') + ':' + ((inc.out && inc.out.name) || '') + ':' + (inc.kind || ''), title: '역제안 · ' + ((inc.club && inc.club.name) || ''), desc: '이적 제안 검토' });
+const rq = v186Try(function () { return (window.DG_GM4 && DG_GM4.requestQueue) ? DG_GM4.requestQueue() : []; }, []);
+if (rq && rq.length) out.push({ id: 'request', key: 'rq:' + rq.map(function (r) { return (r && (r.playerId || r.id)) || ''; }).join(','), title: '이적 요청 ' + rq.length + '건', desc: '선수 면담 결정' });
+const iv = v186Try(function () { return (window.DG_GM4 && DG_GM4.interviewQueue) ? DG_GM4.interviewQueue() : []; }, []);
+if (iv && iv.length) out.push({ id: 'interview', key: 'iv:' + iv.map(function (r) { return (r && (r.playerId || r.id || r.name)) || ''; }).join(','), title: '선수 면담 ' + iv.length + '건', desc: '거취 면담 결정' });
+return out;
+}
+
+function v186StopNow(atStart) {
+const s = v186S();
+if (!s) return null;
+if (s.flags && s.flags.seasonDone) return { id: 'season', title: '시즌 종료', desc: '결산을 확인하세요' };
+if (!s.manager) return { id: 'manager', title: '감독 공석', desc: '감독 선임이 필요합니다' };
+const fx = v186Try(function () { return DG_GAME.nextFixture(); }, null);
+if (!fx) return { id: 'end', title: '다음 경기 없음', desc: '시즌 결산으로 이동합니다' };
+const base = UI.v186.base || {};
+const pl = v186PendingList(s);
+for (let i = 0; i < pl.length; i++) {
+if (atStart || !base[pl[i].key]) return { id: pl[i].id, title: pl[i].title, desc: pl[i].desc };
+}
+const opp = (fx.opp && fx.opp.id) ? fx.opp.id : fx.opp;
+if (['ulsan', 'seoul', 'suwon'].indexOf(opp) >= 0) {
+return { id: 'derby', title: '더비 경기 전', desc: ((DG_GAME.teamById(opp) || {}).name || '라이벌') + '전 — 직접 준비하세요' };
+}
+if (fx.stage === 'final') return { id: 'final', title: '파이널 라운드', desc: '중요 경기는 직접 진행하세요' };
+const w = v186Try(function () { return DG_V120.windowState(); }, null);
+if (w && w.open) {
+const y = Number(s.year) || 0;
+if (w.kind === 'summer' && Number(UI.v186.seenSummer) !== y) {
+UI.v186.seenSummer = y;
+if (!atStart) return { id: 'summer', title: '여름 이적시장 개막', desc: (w.label || '여름 이적시장') + '이 열렸습니다 — 영입·매각을 준비하세요' };
+}
+const dDay = Number(w.dDay);
+if (dDay <= 3 && dDay >= 0) return { id: 'window', title: '이적 마감', desc: (w.label || '이적시장') + ' D-' + w.dDay };
+}
+return null;
+}
+
+function v186OneRound() {
+const s = v186S();
+if (!s) return null;
+const G5x = window.DG_V5;
+try { if (G5x && G5x.beginRound) G5x.beginRound(); } catch (e) { }
+let m = null;
+try { m = G.startMatch(); } catch (e) { m = null; }
+if (!m) return null;
+try {
+G.simHalf(1);
+try { v6CoachHalf(); } catch (e) { try { G.applyHalftime('calm', 'keep', [], []); } catch (e2) { } }
+G.simHalf(2);
+G.finishMatch();
+G.simulateOthers();
+} catch (e) { }
+let row = null;
+try {
+if (s.match) {
+const mm = s.match;
+row = {
+round: mm.round, res: mm.result,
+gf: mm.home ? mm.homeGoals : mm.awayGoals, ga: mm.home ? mm.awayGoals : mm.homeGoals,
+opp: (mm.opp && mm.opp.short) || ''
+};
+}
+if (s.v4) s.v4.matchday = null;
+if (G5x && G5x.endRound) G5x.endRound();
+if (G5x && G5x.ensureMatchday) G5x.ensureMatchday();
+} catch (e) { }
+try { s.match = null; } catch (e) { }
+return row;
+}
+
+function v186NameGuard(sArg) {
+try {
+const s = sArg || v186S();
+const N = window.DG_NAMES;
+if (!s || !N || !N.ensureAlive) return null;
+const reg = N.registry ? N.registry() : null;
+const n = reg ? Number(reg.n || 0) : Number((s.names && s.names.n) || 0);
+const cap = Number(N.LEDGER_CAP || 4000);
+if (n < cap - 64) return null;           /* 여유 있으면 비용 0 — 포화 근처에서만 보정 */
+return N.ensureAlive(s);
+} catch (e) { return null; }
+}
+
+function v186Summary(results, stop) {
+const r = results || [];
+let w = 0, d = 0, l = 0, gf = 0, ga = 0;
+r.forEach(function (x) { if (x.res === 'W') w++; else if (x.res === 'D') d++; else l++; gf += v186Num(x.gf); ga += v186Num(x.ga); });
+return { n: r.length, w: w, d: d, l: l, gf: gf, ga: ga, from: r.length ? r[0].round : null, to: r.length ? r[r.length - 1].round : null };
+}
+function v186RunText(sum, stop) {
+const head = sum.n ? ('R' + sum.from + '~R' + sum.to + ' ' + sum.n + '경기 · ' + sum.w + '승 ' + sum.d + '무 ' + sum.l + '패 (' + sum.gf + '-' + sum.ga + ')') : '진행한 경기 없음';
+return head + (stop ? ' — ' + stop.title + '에서 멈춤' : '');
+}
+
+function v186BarEl() { return document.querySelector('[data-v186="bar"]'); }
+function v186ProgressShow() {
+if (v186BarEl()) return;
+const el = document.createElement('div');
+el.className = 'v186-skipbar';
+el.setAttribute('data-v186', 'bar');
+el.setAttribute('role', 'status');
+el.innerHTML = '<span class="dot"></span><b>스마트 스킵</b><em data-v186="bar-txt">진행 준비…</em>'
++ '<button type="button" class="v186-stop" data-act="v186-skip-stop">중단</button>';
+document.body.appendChild(el);
+}
+function v186ProgressUpdate() {
+const el = v186BarEl();
+const s = v186S();
+if (!el || !s) return;
+const em = el.querySelector('[data-v186="bar-txt"]');
+const res = UI.v186.results || [];
+const sum = v186Summary(res, null);
+if (em) em.textContent = 'R' + ((Number(s.season && s.season.round) || 0) + 1) + ' 진행 중' + (sum.n ? ' · ' + sum.n + '경기 ' + sum.w + '승 ' + sum.d + '무 ' + sum.l + '패' : '');
+}
+function v186ProgressHide() { const el = v186BarEl(); if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+function v186Finish() {
+UI.v186.active = false;
+const results = UI.v186.results || [];
+const stop = UI.v186.stop || null;
+const sum = v186Summary(results, stop);
+const run = { results: results, stop: stop, at: Date.now(), smart: true };
+UI.v186.last = run;
+try { DG_V120.noteRun(run); } catch (e) { }
+try { G.save(); } catch (e) { }
+try { if (window.DG_SAVEQ && DG_SAVEQ.flush) DG_SAVEQ.flush(); } catch (e) { }
+v186ProgressHide();
+try { render(); } catch (e) { }
+try { toast(v186RunText(sum, stop), !!stop); } catch (e) { }
+if (stop && (stop.id === 'season' || stop.id === 'end')) { try { go('seasonend'); } catch (e) { } }
+return run;
+}
+
+function v186SmartStart() {
+const s = v186S();
+if (!s) return { ok: false };
+if (UI.v186.active) return { ok: false, busy: true };
+if (s.stage === 'camp') { try { toast('동계훈련을 먼저 마쳐 주세요', true); } catch (e) { } return { ok: false }; }
+if (!s.manager) { try { toast('감독을 먼저 선임하세요', true); } catch (e) { } return { ok: false }; }
+if (s.match && !s.match.done) { try { toast('진행 중인 경기를 먼저 끝내세요', true); } catch (e) { } return { ok: false }; }
+if (s.flags && s.flags.seasonDone) { try { go('seasonend'); } catch (e) { } return { ok: false, stop: 'season' }; }
+try { if (UI.v8 && UI.v8.live) { v8StopTicker(); UI.v8.live = null; } } catch (e) { }
+UI.v186.base = {};
+v186PendingList(s).forEach(function (x) { UI.v186.base[x.key] = 1; });
+const blocked = v186StopNow(true);
+UI.v186.active = true; UI.v186.stopReq = false;
+UI.v186.results = []; UI.v186.stop = null; UI.v186.startedAt = Date.now();
+if (blocked) {
+UI.v186.stop = blocked;
+UI.v186.active = false;
+try { v186ProgressShow(); } catch (e) { }
+return v186Finish();
+}
+v186ProgressShow();
+v186ProgressUpdate();
+setTimeout(v186Step, 0);
+return { ok: true, started: true };
+}
+function v186RequestStop() {
+if (!UI.v186.active) return false;
+UI.v186.stopReq = true;
+const em = v186BarEl() && v186BarEl().querySelector('[data-v186="bar-txt"]');
+if (em) em.textContent = '중단하는 중…';
+return true;
+}
+
+function v186Step() {
+if (!UI.v186.active) return;
+const s = v186S();
+if (!s) { UI.v186.stop = { id: 'error', title: '진행 중단', desc: '상태를 불러오지 못했습니다' }; return v186Finish(); }
+let stop = null;
+const t0 = v186Now();
+let did = 0;
+for (;;) {
+if (UI.v186.stopReq) { stop = { id: 'user', title: '사용자 중단', desc: '스킵을 멈췄습니다' }; break; }
+const sp = v186StopNow(false);
+if (sp) { stop = sp; break; }
+if (s.season.round >= s.season.fixtures.length) { stop = { id: 'end', title: '시즌 마지막 라운드', desc: '결산으로 이동' }; break; }
+try {
+if (s.v4 && s.v4.matchday && !s.v4.matchday.chosen && window.DG_GM4 && DG_GM4.autoResolveMatchday) DG_GM4.autoResolveMatchday();
+} catch (e) { }
+const row = v186OneRound();
+if (!row) { stop = { id: 'error', title: '진행 중단', desc: '경기를 시작할 수 없습니다' }; break; }
+UI.v186.results.push(row);
+did++;
+v186NameGuard();
+if (s.flags && s.flags.seasonDone) { stop = { id: 'season', title: '시즌 종료', desc: '결산을 확인하세요' }; break; }
+if ((v186Now() - t0) >= 12) break;
+}
+if (stop) { UI.v186.stop = stop; return v186Finish(); }
+v186ProgressUpdate();
+setTimeout(v186Step, 0);
+}
+
+function v186Decorate() {
+const ops = document.querySelector('[data-v120="ops"]');
+if (ops) {
+const btn = ops.querySelector('[data-act="v120-run3"], [data-act="v186-skip"]');
+if (btn) {
+btn.setAttribute('data-act', 'v186-skip');
+btn.classList.add('v186-skip');
+const on = !!UI.v186.active;
+btn.innerHTML = on ? '<b>스킵 중</b><span>탭하면 중단</span>' : '<b>스마트 스킵</b><span>중요 이벤트에서 멈춤</span>';
+btn.setAttribute('aria-label', '스마트 스킵 — 이적창·오퍼·결산에서만 멈춥니다');
+}
+}
+const view = document.getElementById('view');
+const box = view ? (view.querySelector('.screen') || view) : null;
+if (box && ops && !box.querySelector('[data-v186="summary"]')) {
+const run = UI.v186.last;
+if (run && run.smart && run.results && run.results.length) {
+const sum = v186Summary(run.results, run.stop);
+ops.insertAdjacentHTML('afterend', '<div class="v186-sum" data-v186="summary"><b>스마트 스킵</b><span>' + esc(v186RunText(sum, run.stop)) + '</span></div>');
+}
+}
+}
+
+const v186RawRender = render;
+render = function () {
+const r = v186RawRender.apply(this, arguments);
+try { v186Decorate(); } catch (e) { }
+return r;
+};
+try { window.DG_UI.render = render; } catch (e) { }
+
+document.addEventListener('click', function (e) {
+const el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+if (!el) return;
+const act = el.dataset.act || '';
+if (act === 'v186-skip-stop') {
+e.preventDefault(); e.stopPropagation();
+v186RequestStop();
+return;
+}
+if (act === 'v186-skip') {
+e.preventDefault(); e.stopPropagation();
+if (UI.v186.active) { v186RequestStop(); return; }
+const btn = el;
+btn.innerHTML = '<b>스킵 중</b><span>탭하면 중단</span>';
+v186SmartStart();
+return;
+}
+}, true);
+
+(function v186HookEndRound() {
+const v5 = window.DG_V5;
+if (v5 && typeof v5.endRound === 'function' && !v5.endRound._v186) {
+const raw = v5.endRound;
+const w = function () {
+const r = raw.apply(v5, arguments);
+try { v186NameGuard(); } catch (e) { }
+return r;
+};
+w._v186 = true; w.__raw = raw;
+v5.endRound = w;
+}
+})();
+
+window.DG_V186 = {
+VERSION: V186_VER,
+smartSkip: v186SmartStart,
+stopNow: v186StopNow,
+requestStop: v186RequestStop,
+oneRound: v186OneRound,
+pending: v186PendingList,
+nameGuard: v186NameGuard,
+summary: v186Summary,
+runText: v186RunText,
+active: function () { return !!UI.v186.active; },
+last: function () { return UI.v186.last || null; }
+};
+try { window.DG_UI._v186 = window.DG_V186; } catch (e) { }
 
 })();
 </script>
