@@ -29237,7 +29237,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.8.6.2', state, boot, install,
+VERSION, DISPLAY: '1.8.6.3', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -30554,24 +30554,40 @@ note: opt.league + ' · ' + (opt.play || '출전 보장') + ' — 시즌이 끝�
 kind = 'swap';
 }
 
-const roster = rosterOf(card.id);
-if (!roster.length) return null;
-const mineSorted = mine.slice().sort((a, b) => b.value - a.value).slice(0, 6);
-const who = mineSorted[Math.floor(rnd() * mineSorted.length)] || mine[0];
-if (!who) return null;
-let tg = null, bestD = 1e9;
-roster.forEach(t => {
-if (!t || t.value > who.value * 1.06) return;
-const d = Math.abs(who.value - t.value);
-if (d < bestD) { bestD = d; tg = t; }
+const order = pool.slice();
+for (let oi = order.length - 1; oi > 0; oi--) {
+const oj = Math.floor(rnd() * (oi + 1));
+const tmp = order[oi]; order[oi] = order[oj]; order[oj] = tmp;
+}
+const mineOrder = mine.slice();
+for (let mi = mineOrder.length - 1; mi > 0; mi--) {
+const mj = Math.floor(rnd() * (mi + 1));
+const tmp = mineOrder[mi]; mineOrder[mi] = mineOrder[mj]; mineOrder[mj] = tmp;
+}
+for (let ci = 0; ci < order.length; ci++) {
+const card2 = order[ci];
+const roster = rosterOf(card2.id);
+if (!roster.length) continue;
+let who = null, tg = null;
+for (let wi = 0; wi < mineOrder.length && !tg; wi++) {
+const m = mineOrder[wi];
+if (!m || !(m.value > 0)) continue;
+const fits = roster.filter(t => {
+if (!t || !(t.value > 0)) return false;
+if (Math.abs((t.ovr || 0) - (m.ovr || 0)) > 4) return false;
+const ratio = t.value / m.value;
+return ratio >= 0.75 && ratio <= 1.15;
 });
-if (!tg) tg = roster.slice().sort((a, b) => b.value - a.value)[0];
-if (!tg) return null;
+if (!fits.length) continue;
+who = m;
+tg = fits[Math.floor(rnd() * fits.length)] || fits[0];
+}
+if (!who || !tg) continue;
 const cash = r1(clamp(who.value - tg.value, 0, who.value * 0.35));
 return {
 id: 'tg' + s.year + '_' + (incomingState().count + 1),
 kind: 'swap', year: s.year, round: r, createdRound: r, expiresRound: r + IN.life,
-club: { id: card.id, name: card.name, short: card.short, rival: !!card.rival },
+club: { id: card2.id, name: card2.name, short: card2.short, rival: !!card2.rival },
 out: {
 id: who.id, name: who.name, pos: who.pos, age: who.age, ovr: who.ovr, pot: who.pot,
 wage: who.wage, value: who.value, xi: !!who.xi
@@ -30582,10 +30598,12 @@ wage: tg.wage, value: tg.value, key: !!tg.key
 },
 cash: cash,
 loan: null,
-label: card.short + ' — ' + tg.name + ' ↔ ' + who.name + (cash > 0 ? ' + 현금 ' + eok(cash) : ''),
-note: card.rival ? '라이벌 구단이 먼저 움직였습니다 — 팬들도 지켜봅니다'
+label: card2.short + ' — ' + tg.name + ' ↔ ' + who.name + (cash > 0 ? ' + 현금 ' + eok(cash) : ''),
+note: card2.rival ? '라이벌 구단이 먼저 움직였습니다 — 팬들도 지켜봅니다'
 : tg.key ? '상대 핵심 선수를 내놓고 우리 선수를 원합니다' : '상대 구단이 먼저 움직였습니다'
 };
+}
+return null;
 }
 
 function incomingOffer(opts) {
@@ -44863,7 +44881,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.2';
+const VERSION = '1.8.6.3';
 const EXPORT_MAX = 40;
 
 const OFF = {
@@ -45844,7 +45862,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.8.6.2';
+const VERSION = '1.8.6.3';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -46080,7 +46098,7 @@ scoutResult:[{"id":"scout_result_01","o":"good","t":"쇼케이스 성공! {name}
 /* ===== v170.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.2';
+const VERSION = '1.8.6.3';
 const P = window.DG_V170_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const O = () => { try { return window.DG_V9O || null; } catch (e) { return null; } };
@@ -46946,7 +46964,7 @@ window.DG_V180_PHRASES={"studyReport":[{"id":"study_01","result":"great","label"
 /* ===== v180.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.2';
+const VERSION = '1.8.6.3';
 const P = window.DG_V180_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V165 = () => { try { return window.DG_V165 || null; } catch (e) { return null; } };
@@ -48123,7 +48141,7 @@ install: install, boot: boot, ensure: ensure, hasAll: hasAll, _wrap: wrap
 /* ===== v184.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.2';
+const VERSION = '1.8.6.3';
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V180 = () => { try { return window.DG_V180 || null; } catch (e) { return null; } };
 const D3 = () => { try { return window.DG_DATA_V3 || null; } catch (e) { return null; } };
@@ -70545,9 +70563,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.8.6.2';
+return '1.8.6.3';
 }
-const V150_UI = '1.8.6.2';
+const V150_UI = '1.8.6.3';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -72593,7 +72611,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.8.6.2',
+version: (V165 && V165.VERSION) || '1.8.6.3',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -72601,7 +72619,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.8.6.2';
+const V1611_MARK = '1.8.6.3';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -73266,7 +73284,7 @@ function v170Pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
 function v170Mega() { try { return (V170 && V170.pending) ? V170.pending() : null; } catch (e) { return null; } }
 function v170Scout() { try { return (V170 && V170.scout) ? V170.scout() : null; } catch (e) { return null; } }
 function v170FavUsed() { const s = v170S(); const v = V170 && V170.state ? V170.state() : null; return !!(s && v && Number(v.favYear) === Number(s.year)); }
-function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.2'; }
+function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.3'; }
 
 function v170MegaCard() {
 const o = v170Mega(), s = v170S();
@@ -73538,7 +73556,7 @@ function v180S() { try { return G.S; } catch (e) { return null; } }
 function v180Eok(n) { try { return G.eok(n); } catch (e) { return (Math.round((Number(n) || 0) * 10) / 10) + '억'; } }
 function v180Info() { try { return (V180 && V180.legacyInfo) ? V180.legacyInfo() : null; } catch (e) { return null; } }
 function v180State() { try { return (V180 && V180.state) ? V180.state() : null; } catch (e) { return null; } }
-function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.2'; }
+function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.3'; }
 function v180Flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 function v180PosOf(r) { return String((r && (r.pos || (r.snap && r.snap.pos))) || '').trim(); }
 function v180NamePos(r) { const p = v180PosOf(r); return esc(r && r.name || '') + (p ? ' · ' + esc(p) : ''); }
@@ -74076,7 +74094,7 @@ reports: function () { return v180Reports().map(function (r) { return { id: r.id
 
 const V184 = window.DG_V184 || null;
 
-function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.2'; }
+function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.3'; }
 function v184GoNegotiate() { try { go('negotiate'); } catch (e) { try { UI.route = 'negotiate'; render(); } catch (e2) { } } }
 
 document.addEventListener('click', function (e) {
@@ -74110,7 +74128,7 @@ hire: function (name) { try { return V184 ? V184.hireLineage(name) : null; } cat
 };
 } catch (e) { }
 
-const V186_VER = '1.8.6.2';
+const V186_VER = '1.8.6.3';
 UI.v186 = UI.v186 || { active: false, stopReq: false, results: [], last: null, seenSummer: 0, base: {} };
 
 function v186S() { try { return DG_GAME.S; } catch (e) { return null; } }
