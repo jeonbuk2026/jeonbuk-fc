@@ -28090,18 +28090,29 @@ opts = opts || {};
 if ((v.sangmu.out || []).length >= SANGMU.maxOut) return { ok: false, msg: '이미 김천 상무 복무자가 최대입니다' };
 const p = (s.players || []).filter(function (x) { return x.id === id; })[0];
 if (p && p.militaryDone === true) return { ok: false, msg: '이미 병역을 마친 선수입니다 — 재입대 대상이 아닙니다' };
-const cand = sangmuCandidates().filter(function (c) { return c.id === id; })[0];
+let cand = sangmuCandidates().filter(function (c) { return c.id === id; })[0];
+if (!cand && opts.fromNotice === true && p && !p.retired && isKorean(p) && (Number(p.age) || 0) >= SANGMU.minAge) {
+const outIds = (v.sangmu.out || []).map(function (r) { return r.id; });
+const M9 = window.DG_V9M || null;
+const deferred = !!(M9 && M9.blocked && M9.blocked(p));
+const captain = !!(s.club && s.club.captain === p.id);
+if (outIds.indexOf(p.id) < 0 && !deferred && !captain) {
+cand = { id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, pot: p.pot, wage: p.wage, score: 0, starter: false };
+}
+}
 if (!cand) return { ok: false, msg: '김천 상무 입대 대상이 아닙니다' };
 if (!p) return { ok: false, msg: '선수를 찾지 못했습니다' };
 const when = opts.when || 'end';
 const absent = when === 'mid' ? s.year : s.year + 1;
 const returnYear = absent + 1;
+const noticeBonus = (opts.fromNotice === true && typeof opts.bonus === 'number' && isFinite(opts.bonus))
+? clamp(opts.bonus, 2, SANGMU.bonusMax) : null;
 const rec = {
 id: p.id, name: p.name, pos: p.pos, age: p.age, ovr: p.ovr, pot: p.pot,
 value: p.value, wage: p.wage, years: p.years, num: p.num, nation: p.nation || 'KOR',
 traits: (p.traits || []).slice(), stats: Object.assign({}, p.stats || {}),
 season: s.year, when: when, absentSeason: absent, returnYear: returnYear,
-bonus: sangmuBonus(p), note: p.note || '', enlistedAt: Date.now()
+bonus: noticeBonus != null ? noticeBonus : sangmuBonus(p), note: p.note || '', enlistedAt: Date.now()
 };
 s.players = s.players.filter(function (x) { return x.id !== p.id; });
 const idx = (s.xi || []).indexOf(p.id);
@@ -29237,7 +29248,7 @@ return out;
 }
 
 window.DG_V9 = {
-VERSION, DISPLAY: '1.8.6.3', state, boot, install,
+VERSION, DISPLAY: '1.8.6.4', state, boot, install,
 finalTable, finalRank, tableRow, qualification, aclState, applyAcl, cupWonNow,
 PLAYOFF_OPPONENTS, PLAYOFF, playoffSeed, preparePlayoff, playoffOffer, resolvePlayoff, simulatePlayoff, seasonEnd,
 challengeState, challengeCheck, startChallenge,
@@ -31666,6 +31677,11 @@ function noticeInfo() {
 const s = S(), m = state();
 if (!s || !m || !m.notice) return null;
 const n = m.notice;
+if ((Number(n.year) || 0) + 1 < s.year) {
+m.notice = null;
+save();
+return null;
+}
 const p = player(n.id);
 if (!p) { m.notice = null; return null; }
 if (p.militaryDone === true) {
@@ -31720,7 +31736,15 @@ function noticeAccept(opts) {
 const s = S(), m = state();
 if (!s || !m || !m.notice) return { ok: false, msg: '입영 통지서가 없습니다' };
 const n = m.notice;
-const r = (V9 && V9.enlist) ? V9.enlist(n.id, {}) : { ok: false, msg: '입대 처리 불가' };
+if ((Number(n.year) || 0) + 1 < s.year) {
+const expiredName = n.name;
+m.notice = null;
+save();
+return { ok: false, expired: true, msg: expiredName + ' 입영 통지서가 만료되었습니다 — 새 시즌 통지서를 기다려 주세요' };
+}
+const crossYear = (Number(n.year) || 0) + 1 === s.year;
+const enlistOpts = crossYear ? { when: 'mid', fromNotice: true, bonus: n.bonus } : {};
+const r = (V9 && V9.enlist) ? V9.enlist(n.id, enlistOpts) : { ok: false, msg: '입대 처리 불가' };
 if (!r || !r.ok) {
 m.notice = null;
 save();
@@ -44881,7 +44905,7 @@ ambassadorFor: ambassadorFor
 /* ===== v165.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.3';
+const VERSION = '1.8.6.4';
 const EXPORT_MAX = 40;
 
 const OFF = {
@@ -45862,7 +45886,7 @@ VERSION: VERSION, state: state, fixDupNums: fixDupNums, audit: audit, install: i
 (function () {
 'use strict';
 
-const VERSION = '1.8.6.3';
+const VERSION = '1.8.6.4';
 const CAPS = {
 trackSeasons: 3,       /* 현재 + 직전 2시즌 */
 natLogMax: 100,        /* 최근 2시즌 · 100건 */
@@ -46098,7 +46122,7 @@ scoutResult:[{"id":"scout_result_01","o":"good","t":"쇼케이스 성공! {name}
 /* ===== v170.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.3';
+const VERSION = '1.8.6.4';
 const P = window.DG_V170_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const O = () => { try { return window.DG_V9O || null; } catch (e) { return null; } };
@@ -46964,7 +46988,7 @@ window.DG_V180_PHRASES={"studyReport":[{"id":"study_01","result":"great","label"
 /* ===== v180.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.3';
+const VERSION = '1.8.6.4';
 const P = window.DG_V180_PHRASES || {};
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V165 = () => { try { return window.DG_V165 || null; } catch (e) { return null; } };
@@ -48141,7 +48165,7 @@ install: install, boot: boot, ensure: ensure, hasAll: hasAll, _wrap: wrap
 /* ===== v184.js ===== */
 (function () {
 'use strict';
-const VERSION = '1.8.6.3';
+const VERSION = '1.8.6.4';
 const G = () => { try { return window.DG_GAME || null; } catch (e) { return null; } };
 const V180 = () => { try { return window.DG_V180 || null; } catch (e) { return null; } };
 const D3 = () => { try { return window.DG_DATA_V3 || null; } catch (e) { return null; } };
@@ -70563,9 +70587,9 @@ afterRender();
 
 function v150Ver() {
 try { if (window.DG_V9 && DG_V9.DISPLAY) return String(DG_V9.DISPLAY); } catch (e) { }
-return '1.8.6.3';
+return '1.8.6.4';
 }
-const V150_UI = '1.8.6.3';
+const V150_UI = '1.8.6.4';
 UI.v150 = UI.v150 || { };
 
 function v150V() { try { return window.DG_V150 || null; } catch (e) { return null; } }
@@ -72611,7 +72635,7 @@ card: v165Card, sheet: v165Sheet, open: v165Open, inject: v165Inject,
 badge: v165Badge, injectBadges: v165InjectBadges, result: v165ResultSheet
 };
 window.DG_UI._v165 = {
-version: (V165 && V165.VERSION) || '1.8.6.3',
+version: (V165 && V165.VERSION) || '1.8.6.4',
 pending: () => v165Pend(), open: v165Open, sheet: () => v165Sheet(),
 card: () => { const c = document.querySelector("[data-v165='return']"); return c ? c.innerText.replace(/\s+/g, ' ').trim() : null; },
 badges: () => { const b = document.querySelector("[data-v165='badges']"); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; },
@@ -72619,7 +72643,7 @@ inject: v165Inject
 };
 } catch (e) { }
 
-const V1611_MARK = '1.8.6.3';
+const V1611_MARK = '1.8.6.4';
 const V1611_HREF = (function () {
 try { return String(location.origin + location.pathname); } catch (e) { return ''; }
 })();
@@ -73284,7 +73308,7 @@ function v170Pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
 function v170Mega() { try { return (V170 && V170.pending) ? V170.pending() : null; } catch (e) { return null; } }
 function v170Scout() { try { return (V170 && V170.scout) ? V170.scout() : null; } catch (e) { return null; } }
 function v170FavUsed() { const s = v170S(); const v = V170 && V170.state ? V170.state() : null; return !!(s && v && Number(v.favYear) === Number(s.year)); }
-function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.3'; }
+function v170Ver() { return (V170 && V170.VERSION) || '1.8.6.4'; }
 
 function v170MegaCard() {
 const o = v170Mega(), s = v170S();
@@ -73556,7 +73580,7 @@ function v180S() { try { return G.S; } catch (e) { return null; } }
 function v180Eok(n) { try { return G.eok(n); } catch (e) { return (Math.round((Number(n) || 0) * 10) / 10) + '억'; } }
 function v180Info() { try { return (V180 && V180.legacyInfo) ? V180.legacyInfo() : null; } catch (e) { return null; } }
 function v180State() { try { return (V180 && V180.state) ? V180.state() : null; } catch (e) { return null; } }
-function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.3'; }
+function v180Ver() { return (V180 && V180.VERSION) || '1.8.6.4'; }
 function v180Flat(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 function v180PosOf(r) { return String((r && (r.pos || (r.snap && r.snap.pos))) || '').trim(); }
 function v180NamePos(r) { const p = v180PosOf(r); return esc(r && r.name || '') + (p ? ' · ' + esc(p) : ''); }
@@ -74094,7 +74118,7 @@ reports: function () { return v180Reports().map(function (r) { return { id: r.id
 
 const V184 = window.DG_V184 || null;
 
-function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.3'; }
+function v184Ver() { return (V184 && V184.VERSION) || '1.8.6.4'; }
 function v184GoNegotiate() { try { go('negotiate'); } catch (e) { try { UI.route = 'negotiate'; render(); } catch (e2) { } } }
 
 document.addEventListener('click', function (e) {
@@ -74128,7 +74152,7 @@ hire: function (name) { try { return V184 ? V184.hireLineage(name) : null; } cat
 };
 } catch (e) { }
 
-const V186_VER = '1.8.6.3';
+const V186_VER = '1.8.6.4';
 UI.v186 = UI.v186 || { active: false, stopReq: false, results: [], last: null, seenSummer: 0, base: {} };
 
 function v186S() { try { return DG_GAME.S; } catch (e) { return null; } }
