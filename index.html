@@ -48903,7 +48903,7 @@ v.fac.last.grownN = grown.length;
 syncScout(s);
 save();
 }
-function medAfter(ctx) {
+function medAfter() {
 const s = S(); const m = s && s.match;
 if (!s || !m || !m.done || m.__v187med) return;
 m.__v187med = 1;
@@ -48912,8 +48912,6 @@ const lv = facLevel(s, 'medical');
 if (lv < 4) return;
 const cands = (s.players || []).filter(function (p) { return p && !p.retired && num(p.injured) > 0; });
 if (!cands.length) return;
-const healedByPrev = cands.some(function (p) { return ctx && ctx[p.id] != null && num(p.injured) < ctx[p.id]; });
-if (healedByPrev) return;
 const q = lv >= 5 ? 0.8 : 0.4;
 if (Math.random() >= q) return;
 const p = cands[Math.floor(Math.random() * cands.length)] || cands[0];
@@ -49289,17 +49287,12 @@ g[name] = w;
 return true;
 }
 function preNextCtx() { const s = S(); return { year: s ? num(s.year) : 0 }; }
-function preFinishCtx() {
-const s = S(); const out = {};
-try { ((s && s.players) || []).forEach(function (p) { if (p && !p.retired && num(p.injured) > 0) out[p.id] = num(p.injured); }); } catch (e) { }
-return out;
-}
 function install() {
 const g = G();
 if (!g) return false;
 installFac();
 wrap('nextSeason', afterNextSeason, preNextCtx);
-wrap('finishMatch', function (r, args, ctx) { try { medAfter(ctx); } catch (e) { } }, preFinishCtx);
+wrap('finishMatch', function () { try { medAfter(); } catch (e) { } });
 if (!g.setState._v187) {
 const rawSet = g.setState;
 const w = function () { const r = rawSet.apply(this, arguments); try { syncScout(); } catch (e) { } return r; };
