@@ -30676,6 +30676,35 @@ note: card2.rival ? '라이벌 구단이 먼저 움직였습니다 — 팬들도
 return null;
 }
 
+function pendingInvalid(o) {
+const s = S();
+if (!s || !o || typeof o !== 'object') return 'shape';
+if (o.kind === 'swap') {
+const tg = (o.club && o.in) ? rosterOf(o.club.id).find(x => x.id === o.in.id) : null;
+if (!tg) return 'in';
+const me = o.out ? candidates().find(x => x.id === o.out.id) : null;
+if (!me) return 'out';
+if (me.block) return 'block';
+return '';
+}
+const p = o.out ? (s.players || []).find(x => x && x.id === o.out.id) : null;
+if (!p || p.retired || p.loanOut) return 'out';
+if ((p.injured || 0) > 0) return 'block';
+if (!o.loan || !o.loan.clubId) return 'loan';
+return '';
+}
+
+function disposeIncoming(st, o, s, result, reason) {
+st.count += 1;
+st.pending = null;
+st.history.push({
+at: Date.now(), year: s.year, round: round(), kind: o.kind, club: (o.club && o.club.name) || '',
+result: result || 'invalid', reason: reason || '', out: (o.out && o.out.name) || null, in: (o.in && o.in.name) || null
+});
+if (st.history.length > 12) st.history = st.history.slice(-12);
+save();
+}
+
 function incomingOffer(opts) {
 const s = S();
 if (!s) return null;
@@ -30689,6 +30718,8 @@ st.history.push({ at: Date.now(), year: s.year, round: r, kind: st.pending.kind,
 if (st.history.length > 12) st.history = st.history.slice(-12);
 st.pending = null;
 save();
+} else if (pendingInvalid(st.pending)) {
+disposeIncoming(st, st.pending, s, 'invalid', pendingInvalid(st.pending));
 } else {
 return st.pending;
 }
@@ -30728,10 +30759,10 @@ let res = null;
 if (o.kind === 'swap') {
 const card = clubById(o.club.id) || o.club;
 const tg = rosterOf(o.club.id).find(x => x.id === o.in.id);
-if (!tg) return { ok: false, msg: '상대 선수가 이미 떠났습니다' };
+if (!tg) { disposeIncoming(st, o, s, 'invalid', 'in'); return { ok: false, msg: '상대 선수가 이미 떠났습니다' }; }
 const me = candidates().find(x => x.id === o.out.id);
-if (!me) return { ok: false, msg: '내보낼 선수가 명단에 없습니다' };
-if (me.block) return { ok: false, msg: me.name + ' — ' + me.block + ' 선수는 트레이드할 수 없습니다' };
+if (!me) { disposeIncoming(st, o, s, 'invalid', 'out'); return { ok: false, msg: '내보낼 선수가 명단에 없습니다' }; }
+if (me.block) { disposeIncoming(st, o, s, 'invalid', 'block'); return { ok: false, msg: me.name + ' — ' + me.block + ' 선수는 트레이드할 수 없습니다' }; }
 const pre = {
 club: { id: card.id || o.club.id, name: o.club.name, short: o.club.short },
 target: tg, mine: me, cash: -Math.abs(Number(o.cash) || 0),
@@ -48019,7 +48050,7 @@ dr.posts = ever.map(function (x) { return { handle: x.handle || '', tag: x.tag |
 if (d) { d.games = num(d.games) + 1; if (res === 'W') d.w = num(d.w) + 1; else if (res === 'D') d.d = num(d.d) + 1; else d.l = num(d.l) + 1; }
 const row = { year: num(s.year), round: num(m.round), opp: dr.opp, oppName: dr.oppName, manager: dr.manager, home: !!dr.home, res: res, our: our, their: their, dna: dr.dna || '' };
 v.lineage.derby.unshift(row);
-if (v.lineage.derby.length > 12) v.lineage.derby = v.lineage.derby.slice(-12);
+if (v.lineage.derby.length > 12) v.lineage.derby = v.lineage.derby.slice(0, 12);
 const f0 = num(s.club.fans, 50);
 if (res === 'W') { s.club.fans = clamp(f0 + 3, 0, CFG.fansMax); s.club.board = clamp(num(s.club.board, 50) + 2, 0, 100); s.club.locker = clamp(num(s.club.locker, 70) + 1, 0, 100); addPrestige(s, 1, 'derby_win'); }
 else if (res === 'D') { s.club.fans = clamp(f0 + 1, 0, CFG.fansMax); }
