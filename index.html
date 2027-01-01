@@ -45070,7 +45070,27 @@ if (o.returnLog.length > 24) o.returnLog = o.returnLog.slice(-24);
 function isReturnClosed(o, rec) {
 if (!o || !rec || rec.id == null) return false;
 return (o.returnLog || []).some(function (x) {
-return x && String(x.id) === String(rec.id) && (x.type === 'return' || x.type === 'declined' || x.type === 'expired');
+return x && String(x.id) === String(rec.id) && (x.type === 'return' || x.type === 'act2_return' || x.type === 'declined' || x.type === 'expired');
+});
+}
+function originKeyOf(id) {
+let k = String(id == null ? '' : id);
+for (let i = 0; i < 4; i++) {
+const m = /^(?:gh|gh2)_\d+_(.+)$/.exec(k);
+if (!m) break;
+k = m[1];
+}
+return k;
+}
+function hasOriginPlayer(s, key) {
+const k = String(key == null ? '' : key);
+if (!k) return false;
+const bk = originKeyOf(k);
+return ((s && s.players) || []).some(function (p) {
+if (!p || p.id == null) return false;
+const pid = String(p.id);
+if (pid === k) return true;
+return originKeyOf(pid) === bk;
 });
 }
 function groupOf(pos) {
@@ -45563,6 +45583,7 @@ function eligibleReturn(rec, force) {
 const s = S(), o = ovState();
 if (!s || !o || !rec || !rec.id) return false;
 if (isReturnClosed(o, rec)) return false;
+if (hasOriginPlayer(s, rec.id)) return false;
 if (force) return true;
 const gap = num(s.year) - num(rec.season);
 const age = recAge(rec) + gap;
@@ -45625,7 +45646,7 @@ const target = opts && (opts.key || opts.id || opts.name);
 let pick = null;
 if (target) {
 pick = o.exported.filter(function (r) { return r && (String(r.id) === String(target) || r.name === target); })[0] || null;
-if (pick && isReturnClosed(o, pick) && !force) pick = null;
+if (pick && !force && (isReturnClosed(o, pick) || hasOriginPlayer(s, pick.id))) pick = null;
 } else {
 pick = o.exported.filter(function (r) { return eligibleReturn(r, force); })
 .sort(function (a, b) { return num(b.ovr) - num(a.ovr) || num(b.year) - num(a.year); })[0] || null;
@@ -47677,8 +47698,39 @@ return [];
 }
 function ovState() { try { return V165() && V165().ovState ? V165().ovState() : null; } catch (e) { return null; } }
 function act2Age(rec, s) { return recInfoOf(rec).age + Math.max(0, num(s.year) - num(rec.season)); }
+function originKeyOf(id) {
+let k = String(id == null ? '' : id);
+for (let i = 0; i < 4; i++) {
+const m = /^(?:gh|gh2)_\d+_(.+)$/.exec(k);
+if (!m) break;
+k = m[1];
+}
+return k;
+}
+function hasOriginPlayer(players, key) {
+const k = String(key == null ? '' : key);
+if (!k) return false;
+const bk = originKeyOf(k);
+return (players || []).some(function (p) {
+if (!p || p.id == null) return false;
+const pid = String(p.id);
+if (pid === k) return true;
+if (originKeyOf(pid) === bk) return true;
+const ok = p.originId != null ? String(p.originId) : (p.originKey != null ? String(p.originKey) : '');
+return !!ok && (ok === k || originKeyOf(ok) === bk);
+});
+}
+function act2OfferKey(r) {
+if (!r) return '';
+if (r.key != null && String(r.key)) return String(r.key);
+const m = /^a2_\d+_(.+)$/.exec(String(r.id || ''));
+return m ? m[1] : '';
+}
 function act2Closed(o, id) {
-return ((o && o.returnLog) || []).some(function (x) { return x && String(x.id) === String(id) && /^act2(_return|_declined|_expired|_offered)?$/.test(String(x.type || '')); });
+return ((o && o.returnLog) || []).some(function (x) {
+if (!x || String(x.id) !== String(id)) return false;
+return x.type === 'return' || /^act2(_return|_declined|_expired|_offered)?$/.test(String(x.type || ''));
+});
 }
 function act2Build(rec, s) {
 const inf = recInfoOf(rec);
@@ -47726,7 +47778,7 @@ if (cur) return cur;
 const force = !!(opts && opts.force);
 if (!force && num(v.act2Year) === num(s.year)) return null;
 const o = ovState();
-let recs = exportedList(s).filter(function (r) { return r && r.id != null && !((s.players || []).some(function (p) { return p && String(p.id) === String(r.id); })); });
+let recs = exportedList(s).filter(function (r) { return r && r.id != null && !hasOriginPlayer(s.players, r.id); });
 if (opts && opts.key) recs = recs.filter(function (r) { return String(r.id) === String(opts.key) || r.name === opts.key; });
 const cands = recs.filter(function (r) { const a = act2Age(r, s); return a >= CFG.act2AgeMin && a <= CFG.act2AgeMax && !act2Closed(o, r.id); })
 .sort(function (a, b) { return num(b.ovr) - num(a.ovr); });
@@ -47747,6 +47799,13 @@ if (!s || !v) return { ok: false, msg: '게임이 없습니다' };
 const r = act2Pending(s);
 if (!r) return { ok: false, msg: '진행 중인 금의환향 2막 오퍼가 없습니다' };
 if (id && r.id !== id) return { ok: false, msg: '다른 제안입니다' };
+if (hasOriginPlayer(s.players, act2OfferKey(r))) {
+const od = ovState();
+if (od) { if (!Array.isArray(od.returnLog)) od.returnLog = []; od.returnLog.push({ at: Date.now(), year: num(s.year), round: round(), type: 'act2_expired', id: act2OfferKey(r), name: r.name, reason: 'duplicate' }); }
+v.act2 = null;
+save();
+return { ok: false, guard: 'duplicate', msg: r.name + '은(는) 이미 선수단에 있습니다 — 금의환향 2막 오퍼를 정리했습니다' };
+}
 if (liveSquad(s) >= CFG.squadCap) return { ok: false, guard: 'squad', msg: '스쿼드 정원 30명 — 방출 후 복귀시킬 수 있습니다 (지금 ' + liveSquad(s) + '명)' };
 const fee = num(r.fee);
 if (num(s.club.budget) < fee) return { ok: false, guard: 'budget', msg: '이적 자금 부족 — 필요 ' + eok(fee) + ' · 보유 ' + eok(s.club.budget) };
